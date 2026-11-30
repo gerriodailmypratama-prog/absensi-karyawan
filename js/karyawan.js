@@ -315,6 +315,8 @@ function openSlipModal(){
   if (slipData.tunjangan > 0) rows.push(['Tunjangan Jabatan', __slipRp(slipData.tunjangan)]);
   if (slipData.bonus > 0) rows.push(['Bonus', '+ ' + __slipRp(slipData.bonus)]);
   if (slipData.potongan > 0) rows.push(['Potongan / Kasbon', '- ' + __slipRp(slipData.potongan)]);
+  // PR-CL145: belanja staff (WMS) yang dibayar potong gaji.
+  if (slipData.potonganBelanja > 0) rows.push(['Potongan Belanja' + (Array.isArray(slipData.belanjaNota) && slipData.belanjaNota.length ? ' <small class="muted">(' + slipData.belanjaNota.length + ' nota)</small>' : ''), '- ' + __slipRp(slipData.potonganBelanja)]);
   rows.push(['TOTAL DITERIMA', __slipRp(slipData.totalBayar)]);
   b.innerHTML = rows.map(function(r, i){
     const last = i === rows.length - 1;

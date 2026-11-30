@@ -137,14 +137,21 @@ const PETA_KOLOM_KARYAWAN = {
 async function bacaKaryawan(id) {
   let q = sb.from('karyawan').select('*');
   if (id) q = q.eq('id', id);
-  const [kar, pay, peny, kas, lib] = await Promise.all([
+  const [kar, pay, peny, kas, lib, bel] = await Promise.all([
     q,
     sb.from('payroll_status').select('karyawan_id, periode, status, slip, dibayar_at').then(r => r),
     sb.from('penyesuaian_gaji').select('karyawan_id, periode, jenis, jumlah').then(r => r),
     sb.from('kasbon_request').select('*').order('created_at', { ascending: false }).then(r => r),
-    sb.from('libur_request').select('*').order('created_at', { ascending: false }).then(r => r)
+    sb.from('libur_request').select('*').order('created_at', { ascending: false }).then(r => r),
+    // PR-CL145: belanja staff "potong gaji" dari WMS yang BELUM kepotong; server sudah nempelin
+    // ke gajian terdekat. Gagal baca TIDAK boleh bikin absen macet -> cukup ditandai, Payroll
+    // yang nampilin peringatannya (window.__belanjaGagal).
+    sb.rpc('belanja_potong_gaji').then(r => r, e => ({ error: e }))
   ]);
   for (const r of [kar, pay, peny, kas, lib]) if (r.error) throw r.error;
+  if (bel.error) console.warn('belanja_potong_gaji gagal:', bel.error);
+  if (typeof window !== 'undefined') window.__belanjaGagal = !!bel.error;
+  const belanja = (!bel.error && Array.isArray(bel.data)) ? bel.data : [];
   // Disembunyikan: karyawan yang "dihapus" owner, dan baris yatim hasil pindahan (dokumennya
   // sudah dihapus di Firebase tapi absennya masih ada) — di Firebase dua-duanya tidak tampil.
   // Owner juga disembunyikan: baris owner cuma ada supaya bisa login (di Firebase owner tidak punya
@@ -169,6 +176,15 @@ async function bacaKaryawan(id) {
     for (const p of per(peny.data, k.id)) {
       const peta = p.jenis === 'bonus' ? bonusBulan : potonganBulan;
       peta[p.periode] = (peta[p.periode] || 0) + Number(p.jumlah || 0);
+    }
+    // PR-CL145: satu karyawan = satu gajian tujuan (server yang nentuin), isinya daftar nota.
+    let belanjaGaji = null;
+    for (const n of per(belanja, k.id)) {
+      if (!belanjaGaji) belanjaGaji = { periode: n.periode, total: 0, nota: [] };
+      if (n.periode !== belanjaGaji.periode) continue;
+      const jumlah = Math.max(0, Math.round(Number(n.jumlah) || 0));
+      belanjaGaji.total += jumlah;
+      belanjaGaji.nota.push({ code: n.code, jumlah: jumlah, tanggal: n.tanggal || '', barang: n.barang || '' });
     }
     const kb = per(kas.data, k.id)[0];
     const lb = per(lib.data, k.id)[0];
@@ -207,7 +223,7 @@ async function bacaKaryawan(id) {
       spvAkses: k.peran === 'spv',
       peran: k.peran,
       photoURL: fotoUrl(k.foto_url),
-      bayarBulan, slipBulan, slipTerakhir, bonusBulan, potonganBulan,
+      bayarBulan, slipBulan, slipTerakhir, bonusBulan, potonganBulan, belanjaGaji,
       createdAt: stempel(k.created_at),
       updatedAt: stempel(k.updated_at)
     });
@@ -250,7 +266,7 @@ async function tulisKaryawan(id, patch, gabung) {
       baris.rekening_locked = v === true;
     } else if (f === 'ktpUrl') {
       if (!v) baris.ktp_url = null;          // owner mereset KTP (minta upload ulang)
-    } else if (['bayarBulan', 'slipBulan', 'slipTerakhir', 'bonusBulan', 'potonganBulan',
+    } else if (['bayarBulan', 'slipBulan', 'slipTerakhir', 'bonusBulan', 'potonganBulan', 'belanjaGaji',
                 'kasbonRequest', 'liburRequest', 'liburRequestPending', 'spvAkses',
                 'uid', 'createdAt', 'updatedAt'].includes(f)) {
       // ditangani di bawah / diabaikan (created_at & updated_at diurus database)
