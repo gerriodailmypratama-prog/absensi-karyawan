@@ -315,6 +315,17 @@ function openSlipModal(){
   if (slipData.tunjangan > 0) rows.push(['Tunjangan Jabatan', __slipRp(slipData.tunjangan)]);
   if (slipData.bonus > 0) rows.push(['Bonus', '+ ' + __slipRp(slipData.bonus)]);
   if (slipData.potongan > 0) rows.push(['Potongan / Kasbon', '- ' + __slipRp(slipData.potongan)]);
+  // PR-CL145: belanja staff (WMS) yang dibayar potong gaji.
+  if (slipData.potonganBelanja > 0){
+    rows.push(['Potongan Belanja' + (Array.isArray(slipData.belanjaNota) && slipData.belanjaNota.length ? ' <small class="muted">(' + slipData.belanjaNota.length + ' nota)</small>' : ''), '- ' + __slipRp(slipData.potonganBelanja)]);
+    // keterangan per nota: tanggal belanja, barang, nominal
+    (Array.isArray(slipData.belanjaRinci) ? slipData.belanjaRinci : []).forEach(function(x){
+      if (!x || !x.jumlah) return;
+      const tgl = (x.tanggal && String(x.tanggal).length >= 10) ? String(x.tanggal).slice(8,10) + '/' + String(x.tanggal).slice(5,7) + ' · ' : '';
+      const nama = String(tgl + (x.barang || x.code || '')).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; });
+      rows.push(['<small class="muted" style="padding-left:10px">' + nama + '</small>', '<small class="muted">' + __slipRp(x.jumlah) + '</small>']);
+    });
+  }
   rows.push(['TOTAL DITERIMA', __slipRp(slipData.totalBayar)]);
   b.innerHTML = rows.map(function(r, i){
     const last = i === rows.length - 1;

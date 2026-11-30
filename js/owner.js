@@ -3035,7 +3035,18 @@ const potongan = (k.potonganBulan && k.potonganBulan[yyyymm]) ? (Number(k.potong
 // PR-CL90: bonus sekali bayar — nempel cuma di bulan terpilih (bonusBulan[yyyymm]),
 // beda dgn tunjangan yang flat kebayar tiap bulan. Bulan depan otomatis balik nol.
 const bonus = (k.bonusBulan && k.bonusBulan[yyyymm]) ? (Number(k.bonusBulan[yyyymm]) || 0) : 0;
-const totalBayar = total + bonus - potongan;
+// PR-CL145: belanja staff "potong gaji" dari WMS — otomatis, bukan diketik.
+// Bulan yang SUDAH lunas: angka dibekukan dari slipnya. Bulan belum lunas: nota yang belum
+// kepotong, dan cuma kalau bulan ini memang gajian terdekat karyawan itu (server yang nentuin).
+const _blLunas = !!(k.bayarBulan && k.bayarBulan[yyyymm] === true);
+const _blSlip = (k.slipBulan && k.slipBulan[yyyymm]) || null;
+const _blGaji = (!_blLunas && k.belanjaGaji && k.belanjaGaji.periode === yyyymm) ? k.belanjaGaji : null;
+const belanjaNota = _blLunas
+  ? ((_blSlip && Array.isArray(_blSlip.belanjaRinci) && _blSlip.belanjaRinci.length) ? _blSlip.belanjaRinci
+     : ((_blSlip && Array.isArray(_blSlip.belanjaNota)) ? _blSlip.belanjaNota.map(c => ({ code: String(c) })) : []))
+  : (_blGaji ? _blGaji.nota : []);
+const potBelanja = _blLunas ? (Number(_blSlip && _blSlip.potonganBelanja) || 0) : (_blGaji ? (Number(_blGaji.total) || 0) : 0);
+const totalBayar = total + bonus - potongan - potBelanja;
 // Sembunyikan karyawan tanpa kehadiran bulan ini (belum bergabung / nonaktif / tidak hadir sama sekali).
 // Aktif = ada hari hadir/parsial atau lembur; hariHadir sudah termasuk hari "lupa clock out".
 // Yang aktif walau gaji Rp0 tetap tampil biar owner sadar. Ini juga menutup kasus nonaktif tanpa absensi.
@@ -3051,6 +3062,7 @@ totalJamLemburTertahan: totalJamLemburTertahan, hariLemburNunggu: hariLemburNung
 jamLemburBaru: jamLemburBaru, // PR-CL128
 upahPokok: upahPokok, upahLembur: upahLembur, tunjangan: tunjangan, total: total,
 potongan: potongan, bonus: bonus, totalBayar: totalBayar,
+potBelanja: potBelanja, belanjaNota: belanjaNota, // PR-CL145
 namaBank: k.namaBank || '', atasNamaRek: k.atasNamaRek || '', nomorRekening: k.nomorRekening || '',
 jabatan: k.jabatan || '', photoURL: k.photoURL || '', // PR-CL89: badge jabatan + foto profil
 phone: k.phone || '', namaPanggilan: k.namaPanggilan || '',
@@ -3105,6 +3117,13 @@ function __slipUntukKaryawan(row, yyyymm){
     upahPokok: Math.round(row.upahPokok || 0), upahLembur: Math.round(row.upahLembur || 0),
     tunjangan: Math.round(row.tunjangan || 0), bonus: Math.round(row.bonus || 0),
     potongan: Math.round(row.potongan || 0),
+    // PR-CL145: belanjaNota (kode nota) = tanda di server bahwa nota itu SUDAH kepotong di slip ini.
+    potonganBelanja: Math.round(row.potBelanja || 0),
+    belanjaNota: (row.belanjaNota || []).map(function(n){ return n.code; }).filter(Boolean),
+    // keterangan per nota buat slip karyawan (tanggal, barang, nominal)
+    belanjaRinci: (row.belanjaNota || []).filter(function(n){ return n.code; }).map(function(n){
+      return { code: n.code, tanggal: n.tanggal || '', barang: n.barang || '', jumlah: Math.round(n.jumlah || 0) };
+    }),
     totalBayar: Math.round(row.totalBayar != null ? row.totalBayar : (row.total || 0)),
     paidAt: serverTimestamp()
   };
@@ -3169,6 +3188,10 @@ function kirimSlipWA(uid){
   if (r.tunjangan > 0) L.push('- Tunjangan Jabatan: ' + prFormatRp(r.tunjangan)); // PR-CL78
   if (r.bonus > 0) L.push('- Bonus: +' + prFormatRp(r.bonus)); // PR-CL90
   if (r.potongan > 0) L.push('- Potongan: -' + prFormatRp(r.potongan));
+  if (r.potBelanja > 0){ // PR-CL145: sebut tiap nota biar jelas dipotong buat apa
+    L.push('- Potongan belanja (' + (r.belanjaNota || []).length + ' nota): -' + prFormatRp(r.potBelanja));
+    (r.belanjaNota || []).forEach(function(x){ if (x.jumlah) L.push('   • ' + __prTglPendek(x.tanggal) + (x.barang || x.code) + ' — ' + prFormatRp(x.jumlah)); });
+  }
   L.push('- *Total Diterima: ' + prFormatRp(tb) + '*', '', 'Sudah ditransfer ya. Terima kasih! 🙏');
   window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
@@ -3185,7 +3208,8 @@ function openBayarModal(uid){
   h += '<div style="text-align:center;margin:4px 0 14px"><div class="muted small">Total Bayar (' + __payrollData.label + ')</div>'
      + '<div style="font-size:28px;font-weight:800;color:#34d399">' + prFormatRp(tb) + '</div>'
      + '<button class="btn btn-sm btn-secondary" id="btnCopyJumlah" style="margin-top:6px">Salin Jumlah</button>'
-     + ((r.potongan > 0 || r.bonus > 0) ? '<div class="muted small">Gaji ' + prFormatRp(r.total) + (r.bonus > 0 ? ' + bonus ' + prFormatRp(r.bonus) : '') + (r.potongan > 0 ? ' &minus; potongan ' + prFormatRp(r.potongan) : '') + '</div>' : '')
+     + ((r.potongan > 0 || r.bonus > 0 || r.potBelanja > 0) ? '<div class="muted small">Gaji ' + prFormatRp(r.total) + (r.bonus > 0 ? ' + bonus ' + prFormatRp(r.bonus) : '') + (r.potongan > 0 ? ' &minus; potongan ' + prFormatRp(r.potongan) : '') + (r.potBelanja > 0 ? ' &minus; belanja ' + prFormatRp(r.potBelanja) : '') + '</div>' : '')
+     + __prBelanjaRinci(r)
      + '</div>';
   h += '<div style="background:#191919;border:1px solid #2a2a2a;border-radius:10px;padding:12px;margin-bottom:14px">';
   if (adaRek){
@@ -3225,6 +3249,20 @@ if (!tbody || !__payrollData) return;
 tbody.innerHTML = '';
 if (!__payrollData.rows.length){ $('prEmpty').classList.remove('hidden'); return; }
 $('prEmpty').classList.add('hidden');
+// PR-CL145: potongan belanja staff gagal dibaca -> JANGAN diam-diam bayar penuh, kasih tahu owner.
+(function(){
+  const _tbl = document.getElementById('tblPayroll');
+  let _w = document.getElementById('prBelanjaWarn');
+  if (window.__belanjaGagal){
+    if (!_w && _tbl && _tbl.parentElement){
+      _w = document.createElement('div');
+      _w.id = 'prBelanjaWarn';
+      _w.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:10px;background:#3b1d1d;color:#fca5a5;border:1px solid #7f1d1d;font-size:13px;line-height:1.5;';
+      _tbl.parentElement.insertAdjacentElement('beforebegin', _w);
+    }
+    if (_w) _w.textContent = '⚠ Potongan belanja staff (dari WMS) gagal dibaca. Jangan bayar dulu — muat ulang halaman, lalu Hitung Ulang.';
+  } else if (_w) { _w.remove(); }
+})();
 // Pengaman visual: tandai hari "Lupa Clock Out" (dibayar penuh otomatis -> wajib cek manual).
 (function(){
   const _tbl = document.getElementById('tblPayroll');
@@ -3285,7 +3323,7 @@ tr.innerHTML = '<td><div class="pr-name-cell">' + __prAvatar(r) + '<div class="p
 '<td class="num pr-tun-cell" data-uid="' + r.uid + '"><span class="pr-tun-val">' + (r.tunjangan ? prFormatRp(r.tunjangan) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-tun-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button></td>' +
 '<td class="num">' + prFormatRp(r.total) + '</td>' +
 '<td class="num pr-bon-cell" data-uid="' + r.uid + '"><span class="pr-bon-val">' + (r.bonus ? '<span style="color:#86efac">+' + prFormatRp(r.bonus) + '</span>' : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-bon-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button></td>' +
-'<td class="num pr-pot-cell" data-uid="' + r.uid + '"><span class="pr-pot-val">' + (r.potongan ? prFormatRp(r.potongan) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-pot-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button></td>' +
+'<td class="num pr-pot-cell" data-uid="' + r.uid + '"><span class="pr-pot-val">' + (r.potongan ? prFormatRp(r.potongan) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-pot-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button>' + __prBelanjaTag(r) + '</td>' +
 '<td class="num"><b class="pr-totalbayar" data-uid="' + r.uid + '" style="color:#34d399">' + prFormatRp(r.totalBayar!=null ? r.totalBayar : r.total) + '</b></td>' +
 __payStatusCell(r.uid) +
 '<td>' + (window.__payStatus[r.uid] === 'paid'
@@ -3306,7 +3344,7 @@ for (const _r of __payrollData.rows){
   const _tb = _r.totalBayar != null ? _r.totalBayar : _r.total;
   if (window.__payStatus[_r.uid] === 'paid') _sudahBayar += _tb; else _belumBayar += _tb;
   _grossTot += (_r.total || 0);
-  _potTot += (_r.potongan || 0);
+  _potTot += (_r.potongan || 0) + (_r.potBelanja || 0);
   _bonTot += (_r.bonus || 0);
 }
 const _seEl = document.getElementById('prSudahBayar'); if (_seEl) _seEl.textContent = prFormatRp(_sudahBayar);
@@ -3316,6 +3354,25 @@ const _poEl = document.getElementById('prTotalPotongan'); if (_poEl) _poEl.textC
 const _boEl = document.getElementById('prTotalBonus'); if (_boEl) _boEl.textContent = prFormatRp(_bonTot);
 }
 
+// PR-CL145: potongan belanja staff (WMS /shopping, bayar "potong gaji"). Otomatis & tidak bisa
+// diedit di sini — mau diubah, ubah notanya di WMS (ganti jadi cash / batalkan nota).
+function __prEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+function __prTglPendek(t){ return (t && String(t).length >= 10) ? String(t).slice(8,10) + '/' + String(t).slice(5,7) + ' · ' : ''; }
+function __prBelanjaTag(r){
+  if (!r || !(r.potBelanja > 0)) return '';
+  const n = (r.belanjaNota || []).length;
+  const tip = (r.belanjaNota || []).map(function(x){ return (x.tanggal ? x.tanggal + ' ' : '') + (x.barang || x.code || '') + (x.jumlah ? ' — ' + prFormatRp(x.jumlah) : ''); }).join('\n');
+  return '<br><small style="color:#fca5a5;white-space:nowrap" title="' + __prEsc('Belanja staff potong gaji (dari WMS):\n' + tip) + '">🛍 belanja ' + prFormatRp(r.potBelanja) + (n ? ' · ' + n + ' nota' : '') + '</small>';
+}
+function __prBelanjaRinci(r){
+  if (!r || !(r.potBelanja > 0)) return '';
+  const baris = (r.belanjaNota || []).filter(function(x){ return x.jumlah; }).map(function(x){
+    return '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + __prEsc(__prTglPendek(x.tanggal) + (x.barang || x.code)) + '</span><span style="white-space:nowrap">' + prFormatRp(x.jumlah) + '</span></div>';
+  }).join('');
+  if (!baris) return '';
+  return '<div class="muted small" style="text-align:left;margin-top:8px;padding:8px 10px;border:1px solid #2a2a2a;border-radius:8px"><div style="color:#fca5a5;margin-bottom:4px">🛍 Belanja dipotong gaji ini</div>' + baris + '</div>';
+}
+
 // Potongan/kasbon: tampil sebagai TEKS (font sama dgn tabel); klik "Edit" baru muncul input + Simpan/Batal,
 // biar nilainya tidak keubah ga sengaja.
 function renderPotonganCell(uid){
@@ -3323,7 +3380,7 @@ function renderPotonganCell(uid){
   if (!cell) return;
   const row = __payrollData && __payrollData.rows.find(x => x.uid === uid);
   const pot = row ? (row.potongan || 0) : 0;
-  cell.innerHTML = '<span class="pr-pot-val">' + (pot ? prFormatRp(pot) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-pot-edit" data-uid="' + uid + '" style="color:#f97316">Edit</button>';
+  cell.innerHTML = '<span class="pr-pot-val">' + (pot ? prFormatRp(pot) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-pot-edit" data-uid="' + uid + '" style="color:#f97316">Edit</button>' + __prBelanjaTag(row);
   const eb = cell.querySelector('.pr-pot-edit'); if (eb) eb.onclick = () => startEditPotongan(uid);
 }
 function startEditPotongan(uid){
@@ -3353,7 +3410,7 @@ async function savePotongan(uid){
   try {
     await setDoc(doc(db, 'karyawan', uid), { potonganBulan: { [yyyymm]: amount } }, { merge: true });
     row.potongan = amount;
-    row.totalBayar = row.total + (row.bonus || 0) - amount;
+    row.totalBayar = row.total + (row.bonus || 0) - amount - (row.potBelanja || 0);
     const cb = document.querySelector('.pr-totalbayar[data-uid="' + uid + '"]');
     if (cb) cb.textContent = prFormatRp(row.totalBayar);
     const budget = __payrollData.rows.reduce((s, x) => s + (x.totalBayar != null ? x.totalBayar : x.total), 0);
@@ -3402,7 +3459,7 @@ async function saveBonus(uid){
   try {
     await setDoc(doc(db, 'karyawan', uid), { bonusBulan: { [yyyymm]: amount } }, { merge: true });
     row.bonus = amount;
-    row.totalBayar = row.total + amount - (row.potongan || 0);
+    row.totalBayar = row.total + amount - (row.potongan || 0) - (row.potBelanja || 0);
     const cb = document.querySelector('.pr-totalbayar[data-uid="' + uid + '"]');
     if (cb) cb.textContent = prFormatRp(row.totalBayar);
     const budget = __payrollData.rows.reduce((s, x) => s + (x.totalBayar != null ? x.totalBayar : x.total), 0);
@@ -3446,7 +3503,7 @@ async function saveTunjangan(uid){
     await setDoc(doc(db, 'karyawan', uid), { tunjanganBulanan: amount, updatedAt: serverTimestamp() }, { merge: true });
     row.tunjangan = amount;
     row.total = (row.upahPokok || 0) + (row.upahLembur || 0) + amount;
-    row.totalBayar = row.total + (row.bonus || 0) - (row.potongan || 0);
+    row.totalBayar = row.total + (row.bonus || 0) - (row.potongan || 0) - (row.potBelanja || 0);
     renderPayrollTable(); // re-render penuh biar Total, Total Bayar & ringkasan ikut keupdate
     const budget = __payrollData.rows.reduce((s, x) => s + (x.totalBayar != null ? x.totalBayar : x.total), 0);
     const bEl = document.getElementById('prTotalBudget'); if (bEl) bEl.textContent = prFormatRp(budget);
@@ -3580,14 +3637,14 @@ $('payrollDetailModal').classList.remove('hidden');
 
 function exportPayrollCSV(){
 if (!__payrollData || !__payrollData.rows.length){ alert('Belum ada data. Hitung dulu.'); return; }
-const headers = ['Nama','ID Karyawan','Base Harian','Hari Hadir','Hari Parsial','Total Jam Kerja','Jam Lembur','Upah Pokok','Upah Lembur','Tunjangan','Total','Bonus','Potongan','Total Bayar','Bank','Atas Nama','Nomor Rekening'];
+const headers = ['Nama','ID Karyawan','Base Harian','Hari Hadir','Hari Parsial','Total Jam Kerja','Jam Lembur','Upah Pokok','Upah Lembur','Tunjangan','Total','Bonus','Potongan','Total Bayar','Bank','Atas Nama','Nomor Rekening','Potongan Belanja']; // PR-CL145: kolom baru di paling belakang biar urutan lama gak geser
 const lines = [headers.join(',')];
 for (const r of __payrollData.rows){
 const cells = [
 r.nama, r.idKaryawan, r.baseHarian, r.hariHadir, r.hariParsial,
 r.totalJamKerja.toFixed(2), r.totalJamLembur.toFixed(2),
 Math.round(r.upahPokok), Math.round(r.upahLembur), Math.round(r.tunjangan||0), Math.round(r.total), Math.round(r.bonus||0), Math.round(r.potongan||0), Math.round(r.totalBayar!=null?r.totalBayar:r.total),
-r.namaBank, r.atasNamaRek, r.nomorRekening
+r.namaBank, r.atasNamaRek, r.nomorRekening, Math.round(r.potBelanja||0)
 ].map(v => '"' + String(v).replace(/"/g, '""') + '"');
 lines.push(cells.join(','));
 }
@@ -3798,6 +3855,10 @@ function downloadSlipGaji(uid) {
     ((r.tunjangan && r.tunjangan > 0) ? '<tr><td>Tunjangan Jabatan <span class="muted">(tetap per bulan)</span></td><td class="r">' + __slipFmtRp(r.tunjangan) + '</td></tr>' : '') +
     ((r.bonus && r.bonus > 0) ? '<tr><td>Bonus</td><td class="r">+ ' + __slipFmtRp(r.bonus) + '</td></tr>' : '') +
     ((r.potongan && r.potongan > 0) ? '<tr><td>Potongan / Kasbon</td><td class="r">- ' + __slipFmtRp(r.potongan) + '</td></tr>' : '') +
+    ((r.potBelanja && r.potBelanja > 0) ? '<tr><td>Potongan Belanja <span class="muted">(' + (r.belanjaNota || []).length + ' nota)</span></td><td class="r">- ' + __slipFmtRp(r.potBelanja) + '</td></tr>'
+      + (r.belanjaNota || []).filter(function(x){ return x.jumlah; }).map(function(x){
+          return '<tr><td style="padding-left:18px;font-size:11px;color:#666">' + __prEsc(__prTglPendek(x.tanggal) + (x.barang || x.code)) + '</td><td class="r" style="font-size:11px;color:#666">' + __slipFmtRp(x.jumlah) + '</td></tr>';
+        }).join('') : '') +
     '<tr class="tot"><td>Total Diterima</td><td class="r">' + __slipFmtRp(r.totalBayar != null ? r.totalBayar : r.total) + '</td></tr>' +
     '</table>' +
 
