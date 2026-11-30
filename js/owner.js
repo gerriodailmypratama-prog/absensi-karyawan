@@ -3042,7 +3042,8 @@ const _blLunas = !!(k.bayarBulan && k.bayarBulan[yyyymm] === true);
 const _blSlip = (k.slipBulan && k.slipBulan[yyyymm]) || null;
 const _blGaji = (!_blLunas && k.belanjaGaji && k.belanjaGaji.periode === yyyymm) ? k.belanjaGaji : null;
 const belanjaNota = _blLunas
-  ? ((_blSlip && Array.isArray(_blSlip.belanjaNota)) ? _blSlip.belanjaNota.map(c => ({ code: String(c) })) : [])
+  ? ((_blSlip && Array.isArray(_blSlip.belanjaRinci) && _blSlip.belanjaRinci.length) ? _blSlip.belanjaRinci
+     : ((_blSlip && Array.isArray(_blSlip.belanjaNota)) ? _blSlip.belanjaNota.map(c => ({ code: String(c) })) : []))
   : (_blGaji ? _blGaji.nota : []);
 const potBelanja = _blLunas ? (Number(_blSlip && _blSlip.potonganBelanja) || 0) : (_blGaji ? (Number(_blGaji.total) || 0) : 0);
 const totalBayar = total + bonus - potongan - potBelanja;
@@ -3119,6 +3120,10 @@ function __slipUntukKaryawan(row, yyyymm){
     // PR-CL145: belanjaNota (kode nota) = tanda di server bahwa nota itu SUDAH kepotong di slip ini.
     potonganBelanja: Math.round(row.potBelanja || 0),
     belanjaNota: (row.belanjaNota || []).map(function(n){ return n.code; }).filter(Boolean),
+    // keterangan per nota buat slip karyawan (tanggal, barang, nominal)
+    belanjaRinci: (row.belanjaNota || []).filter(function(n){ return n.code; }).map(function(n){
+      return { code: n.code, tanggal: n.tanggal || '', barang: n.barang || '', jumlah: Math.round(n.jumlah || 0) };
+    }),
     totalBayar: Math.round(row.totalBayar != null ? row.totalBayar : (row.total || 0)),
     paidAt: serverTimestamp()
   };
@@ -3183,7 +3188,10 @@ function kirimSlipWA(uid){
   if (r.tunjangan > 0) L.push('- Tunjangan Jabatan: ' + prFormatRp(r.tunjangan)); // PR-CL78
   if (r.bonus > 0) L.push('- Bonus: +' + prFormatRp(r.bonus)); // PR-CL90
   if (r.potongan > 0) L.push('- Potongan: -' + prFormatRp(r.potongan));
-  if (r.potBelanja > 0) L.push('- Potongan belanja (' + (r.belanjaNota || []).length + ' nota): -' + prFormatRp(r.potBelanja)); // PR-CL145
+  if (r.potBelanja > 0){ // PR-CL145: sebut tiap nota biar jelas dipotong buat apa
+    L.push('- Potongan belanja (' + (r.belanjaNota || []).length + ' nota): -' + prFormatRp(r.potBelanja));
+    (r.belanjaNota || []).forEach(function(x){ if (x.jumlah) L.push('   • ' + __prTglPendek(x.tanggal) + (x.barang || x.code) + ' — ' + prFormatRp(x.jumlah)); });
+  }
   L.push('- *Total Diterima: ' + prFormatRp(tb) + '*', '', 'Sudah ditransfer ya. Terima kasih! 🙏');
   window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
@@ -3349,6 +3357,7 @@ const _boEl = document.getElementById('prTotalBonus'); if (_boEl) _boEl.textCont
 // PR-CL145: potongan belanja staff (WMS /shopping, bayar "potong gaji"). Otomatis & tidak bisa
 // diedit di sini — mau diubah, ubah notanya di WMS (ganti jadi cash / batalkan nota).
 function __prEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+function __prTglPendek(t){ return (t && String(t).length >= 10) ? String(t).slice(8,10) + '/' + String(t).slice(5,7) + ' · ' : ''; }
 function __prBelanjaTag(r){
   if (!r || !(r.potBelanja > 0)) return '';
   const n = (r.belanjaNota || []).length;
@@ -3358,7 +3367,7 @@ function __prBelanjaTag(r){
 function __prBelanjaRinci(r){
   if (!r || !(r.potBelanja > 0)) return '';
   const baris = (r.belanjaNota || []).filter(function(x){ return x.jumlah; }).map(function(x){
-    return '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + __prEsc((x.tanggal ? x.tanggal.slice(8,10) + '/' + x.tanggal.slice(5,7) + ' · ' : '') + (x.barang || x.code)) + '</span><span style="white-space:nowrap">' + prFormatRp(x.jumlah) + '</span></div>';
+    return '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + __prEsc(__prTglPendek(x.tanggal) + (x.barang || x.code)) + '</span><span style="white-space:nowrap">' + prFormatRp(x.jumlah) + '</span></div>';
   }).join('');
   if (!baris) return '';
   return '<div class="muted small" style="text-align:left;margin-top:8px;padding:8px 10px;border:1px solid #2a2a2a;border-radius:8px"><div style="color:#fca5a5;margin-bottom:4px">🛍 Belanja dipotong gaji ini</div>' + baris + '</div>';
@@ -3846,7 +3855,10 @@ function downloadSlipGaji(uid) {
     ((r.tunjangan && r.tunjangan > 0) ? '<tr><td>Tunjangan Jabatan <span class="muted">(tetap per bulan)</span></td><td class="r">' + __slipFmtRp(r.tunjangan) + '</td></tr>' : '') +
     ((r.bonus && r.bonus > 0) ? '<tr><td>Bonus</td><td class="r">+ ' + __slipFmtRp(r.bonus) + '</td></tr>' : '') +
     ((r.potongan && r.potongan > 0) ? '<tr><td>Potongan / Kasbon</td><td class="r">- ' + __slipFmtRp(r.potongan) + '</td></tr>' : '') +
-    ((r.potBelanja && r.potBelanja > 0) ? '<tr><td>Potongan Belanja <span class="muted">(' + (r.belanjaNota || []).length + ' nota)</span></td><td class="r">- ' + __slipFmtRp(r.potBelanja) + '</td></tr>' : '') +
+    ((r.potBelanja && r.potBelanja > 0) ? '<tr><td>Potongan Belanja <span class="muted">(' + (r.belanjaNota || []).length + ' nota)</span></td><td class="r">- ' + __slipFmtRp(r.potBelanja) + '</td></tr>'
+      + (r.belanjaNota || []).filter(function(x){ return x.jumlah; }).map(function(x){
+          return '<tr><td style="padding-left:18px;font-size:11px;color:#666">' + __prEsc(__prTglPendek(x.tanggal) + (x.barang || x.code)) + '</td><td class="r" style="font-size:11px;color:#666">' + __slipFmtRp(x.jumlah) + '</td></tr>';
+        }).join('') : '') +
     '<tr class="tot"><td>Total Diterima</td><td class="r">' + __slipFmtRp(r.totalBayar != null ? r.totalBayar : r.total) + '</td></tr>' +
     '</table>' +
 
