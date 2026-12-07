@@ -9,6 +9,7 @@
 // ============================================================
 import { sb, karyawanSaya, keluar, EMBER_PROFIL, LIBUR_HARI, LIBUR_MAX } from './supabase-config.js';
 import { renderLemburHariIni } from './lembur-acc.js';   // PR-CL127 / PR-CL128
+import { renderAntrianIzin } from './izin.js';   // PR-CL147
 import { renderIstirahatBareng, renderBarengPantau } from './istirahat-bareng.js';   // PR-CL141
 
 const $ = id => document.getElementById(id);
@@ -414,6 +415,10 @@ sb.auth.onAuthStateChange(async (event, session) => {
   // PR-CL127: antrian ACC lembur — selalu tampil (juga saat kosong) supaya tidak ada yang kelupaan.
   const lemburBox = $('lemburAccBox');
   renderLemburHariIni(lemburBox);
+  // PR-CL147: antrian ACC izin — selalu tampil (juga saat kosong), dicek ulang tiap 60 detik.
+  const izinBox = $('izinAccBox');
+  renderAntrianIzin(izinBox, { tampilKosong: true });
+  setInterval(() => { if (!document.hidden) renderAntrianIzin(izinBox, { tampilKosong: true }); }, 60000);
   // PR-CL141: Istirahat Bareng (SPV mulai buat divisinya) + rekap & susulan. Tanpa Realtime: polling 60 detik.
   const barengBox = $('barengBox'), barengPantauBox = $('barengPantauBox');
   const muatBareng = () => Promise.all([

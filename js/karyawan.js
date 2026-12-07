@@ -27,6 +27,7 @@ import {
 } from './supabase-config.js';
 import { infoLemburSaya, renderLemburSaya, lemburIzinSaya, mintaLembur, renderLemburKamu, renderLemburHariIni } from './lembur-acc.js';
 import { renderIstirahatBareng, barengSaya, jamBareng, tawaranBarengTL, mulaiBarengSesiSaya } from './istirahat-bareng.js';   // PR-CL141 / PR-CL142
+import { renderIzinSaya, renderAntrianIzin } from './izin.js';   // PR-CL147
 
 const $ = id => document.getElementById(id);
 const TIPE = {
@@ -898,6 +899,8 @@ async function mulaiHalaman(session){
   try{ showLengkapiProfilNotice(); }catch(e){}
   try{ showSlipCard(); }catch(e){}
   try{ await muatLemburAcc(); }catch(e){ console.warn('lembur acc:', e); }
+  // PR-CL147: kartu Izin Kamu — sekali pas buka (gak ikut refresh 30 detik biar form yang lagi diisi gak ketutup).
+  renderIzinSaya($('izinSayaCard')).catch(e => console.warn('izin saya:', e));
   // Tombol Kasbon cuma nongol kalau owner udah buka aksesnya buat orang ini.
   try{ if (kasbonAktif && $('btnKasbon')) $('btnKasbon').classList.remove('hidden'); }catch(e){}
   try{ if (sayaSpv && $('btnPantauTim')) $('btnPantauTim').classList.remove('hidden'); }catch(e){}
@@ -2064,6 +2067,7 @@ async function muatLemburAcc(){
     await renderLemburSaya($('lemburSayaCard'));               // Mila: kartu cara lama
   }
   if (lemburInfo.bisa_acc) await renderLemburHariIni($('lemburAccCard'));
+  if (lemburInfo.bisa_acc) await renderAntrianIzin($('izinAccCard'));   // PR-CL147
   // PR-CL141: kartu Istirahat Bareng buat Lead / SPV / owner (bisa_acc = lembur_boleh_acc).
   if (lemburInfo.bisa_acc && !modePA) await renderIstirahatBareng($('barengCard'), { sesudah: refreshAbsenState });
   updateLemburTile();
