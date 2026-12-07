@@ -148,6 +148,7 @@ import { auth, db, storage, OWNER_EMAILS, firebaseConfig, kodeClockout, KODE_SLO
   initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut as authSignOut } from './firebase-shim.js';
 import { sb as sbAbsen } from './supabase-config.js';
 import { renderLemburHariIni } from './lembur-acc.js';   // PR-CL127 / PR-CL128
+import { renderAntrianIzin } from './izin.js';   // PR-CL147
 import { renderIstirahatBareng, renderBarengPantau } from './istirahat-bareng.js';   // PR-CL141
 
 const $ = id => document.getElementById(id);
@@ -394,6 +395,7 @@ async function renderBeranda(rows){
       if (!window.__lemburAccAt || Date.now() - window.__lemburAccAt > 60000){
         window.__lemburAccAt = Date.now();
         await renderLemburHariIni($('lemburAccBox'), { sesudahPutus: () => { window.__lemburAccAt = 0; } });
+        await renderAntrianIzin($('izinAccBox'));   // PR-CL147
       }
     }catch(e){ console.warn('lembur acc err', e); }
     // PR-CL141: Istirahat Bareng — owner bisa mulai per divisi + rekap & yang istirahat susulan.
