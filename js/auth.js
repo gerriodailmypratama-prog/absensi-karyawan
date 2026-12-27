@@ -13,6 +13,7 @@ import {
 const $ = id => document.getElementById(id);
 
 const msg = (t, ok = false) => {
+  if (t) window.ggSiap?.(true);   // PR-CL151: ada yang perlu dibaca, loading minggir
   const m = $('loginMsg');
   if (!m) { if (t) alert(t); return; }
   m.textContent = t || '';
@@ -20,6 +21,7 @@ const msg = (t, ok = false) => {
 };
 
 const regMsg = (t, ok = false) => {
+  if (t) window.ggSiap?.(true);
   const m = $('registerMsg');
   if (!m) { if (t) alert(t); return; }
   m.textContent = t || '';
@@ -114,6 +116,7 @@ async function arahkan() {
 // Kalau sesi lama masih hidup (atau baru balik dari login Google), langsung masuk.
 sb.auth.onAuthStateChange((event, session) => {
   if (session && !window.__sedangDaftar) arahkan();
+  else window.ggSiap?.(true);   // PR-CL151: belum login, formnya langsung keliatan
 });
 
 // ------------------------------------------------------------ LOGIN EMAIL

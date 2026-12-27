@@ -16,6 +16,60 @@
 <link rel="stylesheet" href="css/karyawan-v2.css">
 </head>
 <body class="app-v2 login-body">
+<!-- PR-CL151: loading Kilau. Blok ini SAMA PERSIS di index/karyawan/owner/spv.html, sengaja inline
+     biar tampil di gambar pertama dan tidak bergantung file lain. Hilang lewat window.ggSiap(). -->
+<style>
+.gl{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9000;display:grid;place-content:center;justify-items:center;grid-gap:26px;background:#070708;color:#f3f3f3;transition:opacity .22s ease-out,transform .22s ease-out}
+.gl.udah{opacity:0;transform:scale(1.06);pointer-events:none}
+.gl-mark{position:relative;width:116px;height:116px}
+.gl-mark>*{position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible}
+.gl-mark>.gl-halo{top:-75px;left:-75px;width:266px;height:266px;border-radius:50%;background:radial-gradient(closest-side,rgba(249,115,22,.34),rgba(249,115,22,0));animation:gl-napas 3.2s ease-in-out var(--gl-t,0s) infinite}
+.gl-redup{opacity:.26}
+.gl-mark>.gl-sinar{overflow:hidden;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='76 76 360 360'%3E%3Ccircle cx='256' cy='256' r='150' fill='none' stroke='%23fff' stroke-width='28'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='76 76 360 360'%3E%3Ccircle cx='256' cy='256' r='150' fill='none' stroke='%23fff' stroke-width='28'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.gl-sinar::before{content:"";position:absolute;top:-25%;right:-25%;bottom:-25%;left:-25%;background:conic-gradient(rgba(249,115,22,0) 0 30%,#f97316 72%,#fdba74 90%,#fff 98%,rgba(255,255,255,0));animation:gl-putar 1.6s linear var(--gl-t,0s) infinite}
+.gl-jarum{animation:gl-putar 1.6s linear var(--gl-t,0s) infinite}
+.gl-word{display:flex;align-items:center;gap:9px;font:800 17px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.18em}
+.gl-word small{font-size:10px;font-weight:800;letter-spacing:.1em;padding:4px 7px;border-radius:6px;color:#1a0d02;background:#f97316}
+.gl-lama{position:absolute;left:24px;right:24px;bottom:15%;display:grid;grid-gap:12px;justify-items:center;text-align:center;color:#a8a8a8;font:400 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:gl-ada .3s 6s both}
+.gl-lama a{border:1px solid #444;border-radius:999px;padding:11px 18px;color:#f3f3f3;font-weight:600;text-decoration:none}
+@keyframes gl-putar{to{transform:rotate(1turn)}}
+@keyframes gl-napas{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes gl-ada{from{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.gl{transition:none}.gl-mark *,.gl-mark ::before{animation:none!important}.gl-sinar::before{background:#f97316}}
+</style>
+<div class="gl" id="gl" role="status" aria-label="Memuat">
+  <div class="gl-mark" aria-hidden="true">
+    <i class="gl-halo"></i>
+    <svg class="gl-redup" viewBox="76 76 360 360" fill="none"><circle cx="256" cy="256" r="150" stroke="#f97316" stroke-width="28"/></svg>
+    <i class="gl-sinar"></i>
+    <svg viewBox="76 76 360 360" fill="none" stroke-linecap="round"><path d="M256 256 330 292" stroke="#f97316" stroke-width="26"/><circle cx="256" cy="256" r="17" fill="#f97316"/></svg>
+    <svg class="gl-jarum" viewBox="76 76 360 360" fill="none" stroke-linecap="round"><path d="M256 256V150" stroke="#fdba74" stroke-width="26"/></svg>
+  </div>
+  <div class="gl-word">GOODGEMS<small>ABSENSI</small></div>
+  <div class="gl-lama"><span>Sinyal lagi lemot, masih nyambungin…</span><a href="">Muat ulang</a></div>
+</div>
+<script>
+(function(){
+  var g=document.getElementById('gl'),beres=false;
+  window.ggSiap=function(langsung){
+    if(beres) return; beres=true;
+    if(langsung){ g.remove(); return; }
+    g.classList.add('udah'); setTimeout(function(){ g.remove(); },260);
+  };
+  // Login & halaman karyawan itu dua halaman: putarannya disamain ke jam HP biar nyambung.
+  g.style.setProperty('--gl-t','-'+(Date.now()%3200)+'ms');
+  // Halaman login: cuma tampil kalau memang lagi dibawa masuk (sesi masih ada / balik dari Google).
+  if(document.body.classList.contains('login-body')){
+    var masuk=/[?&#](code|access_token)=/.test(location.search+location.hash);
+    try{ for(var i=0;i<localStorage.length&&!masuk;i++) masuk=/^sb-.*-auth-token$/.test(localStorage.key(i)); }catch(e){}
+    if(!masuk) window.ggSiap(true);
+  }
+  // Pengaman: absen tidak boleh ketahan loading. Lewat 10 detik halamannya dibuka apa adanya, kayak dulu.
+  setTimeout(window.ggSiap,10000);
+  window.addEventListener('pageshow',function(e){ if(e.persisted) window.ggSiap(true); });
+})();
+</script>
+<!-- /PR-CL151 -->
 <div class="container login-page">
   <div class="login-hero">
     <div class="login-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div>

@@ -229,8 +229,9 @@ function initBeranda(){
     unsubToday = onSnapshot(q, snap => {
         const rows = [];
         snap.forEach(d => rows.push(d.data()));
-        renderBeranda(rows);
+        try { renderBeranda(rows); } finally { window.ggSiap?.(); }   // PR-CL151
     }, err => {
+        window.ggSiap?.();
         console.error('Beranda snapshot error:', err);
     });
 }

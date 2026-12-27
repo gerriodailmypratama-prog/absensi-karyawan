@@ -408,7 +408,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
   $('spvNama').textContent = saya.nama || session.user.email || '';
   $('spvDate').textContent = new Date().toLocaleDateString('id-ID', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
 
-  try{ await muat(); }catch(e){ console.error(e); alert('Gagal memuat data: ' + (e.message || e)); }
+  try{ await muat(); window.ggSiap?.(); }catch(e){ window.ggSiap?.(true); console.error(e); alert('Gagal memuat data: ' + (e.message || e)); }
   muatLibur().catch(e => { console.warn('libur:', e); $('liburWeek').innerHTML = '<div class="p-empty">Gagal memuat jadwal libur</div>'; })   // PR-CL132
     // PR-CL133: datang dari tombol "Atur Libur" owner -> langsung gulung ke kartu libur setelah isinya kebuka.
     .then(() => { if (location.hash === '#liburBox' && $('liburBox')) $('liburBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
