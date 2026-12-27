@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Lapisan layar Galaxy Z Fold — dashboard owner (dimuat SETELAH owner-v2.css)
+   Murni CSS: semua ID / class yang dipakai owner.js tetap sama.
+
+   Layar yang kena:
+     - Fold terlipat      475 x 751   -> "FOLD-A" (tab bar bawah, 1 kolom)
+     - Fold terbuka tegak 704 x 933   -> "FOLD-A" (tab bar bawah, isi lebih rapat)
+     - Fold terbuka       933 x 704   -> "FOLD-B" (rel ikon kiri, 2 kolom)
+   Layar yang SENGAJA tidak kena (tampilan tetap seperti sebelumnya):
+     - HP biasa tegak (lebar <= 460, mis. iPhone 17 Pro Max 440)
+     - HP miring (tinggi < 520, mis. iPhone 956 x 440, Fold terlipat miring 751 x 475)
+     - Laptop / PC (lebar > 1100)
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- FOLD-A + B
+   Aturan bersama: urutan Beranda, daftar panjang dibatasi, kotak tidak yatim. */
+@media (min-width:461px) and (max-width:1100px) and (min-height:520px){
+  /* Beranda: yang paling sering dilihat owner naik ke atas.
+     hadir -> siapa lagi kerja -> yang nunggu keputusan -> angka -> grafik -> log */
+  .owner-v2 #page-beranda.active{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:14px;align-items:start}
+  .owner-v2 #page-beranda > *{grid-column:1 / -1;min-width:0;order:20}
+  .owner-v2 #page-beranda > #berandaTitle{order:0;justify-self:start}
+  .owner-v2 #page-beranda > #berandaDate{order:1}
+  .owner-v2 #page-beranda > #hadirFloating{order:2}
+  .owner-v2 #page-beranda > .pres-grid{order:3}
+  .owner-v2 #page-beranda > #paFloating{order:4;margin-top:0 !important;margin-bottom:16px}
+  .owner-v2 #page-beranda > #izinAccBox{order:5}
+  .owner-v2 #page-beranda > #lemburAccBox{order:6}
+  .owner-v2 #page-beranda > #kasbonBox{order:7}
+  .owner-v2 #page-beranda > #barengBox{order:8}
+  .owner-v2 #page-beranda > #barengPantauBox{order:9}
+  .owner-v2 #page-beranda > #ultahBox{order:10}
+  .owner-v2 #page-beranda > .stats{order:11}
+  .owner-v2 #page-beranda > .grid-2-chart{order:12}
+
+  /* Hero kehadiran: angkanya dibesarin, foto-foto rapi satu baris */
+  .owner-v2 .hadir-floating{align-items:center;padding:16px 18px 16px 22px}
+  .owner-v2 .hadir-title .pres-count{font-size:20px;font-weight:800;padding:2px 14px;letter-spacing:-.01em}
+  .owner-v2 .hadir-floating-left .hadir-title{font-size:15px;gap:12px}
+  .owner-v2 .hadir-floating-right{max-width:68%}
+  .owner-v2 #page-beranda .filter-row .filter-actions{grid-column:1 / -1;display:flex;gap:8px;align-items:center}
+  .owner-v2 #page-beranda .filter-row .filter-actions .btn{width:auto;margin-top:0;white-space:nowrap}
+  .owner-v2 .hadir-floating-right .hadir-avatar,
+  .owner-v2 .hadir-floating-right img.hadir-avatar{
+    width:32px !important;height:32px !important;max-width:32px !important;max-height:32px !important;margin-left:-8px !important;
+  }
+
+  /* Kartu siapa kerja / istirahat / pulang: orangnya 2 kolom, jam ditumpuk */
+  .owner-v2 .pres-grid{grid-template-columns:1fr;gap:12px;margin-bottom:16px}
+  .owner-v2 .pres-card{padding:14px 14px 12px}
+  .owner-v2 .p-time{display:grid;grid-template-columns:auto auto;column-gap:4px;justify-items:end;align-items:baseline;line-height:1.25}
+  .owner-v2 .p-time .p-main{grid-column:1 / -1;font-size:13.5px}
+  .owner-v2 .p-time .p-sep,.owner-v2 .p-time .p-dim{font-size:10.5px}
+  .owner-v2 .p-row{padding:6px 10px 6px 7px;min-height:44px}
+  .owner-v2 .p-empty{padding:10px 4px}
+
+  /* Kotak angka: 6 kotak = 3 x 2 atau 6 x 1, tidak ada yang sendirian */
+  .owner-v2 .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .owner-v2 .stat{padding:12px 14px 11px}
+  .owner-v2 .stat b,.owner-v2 .stat strong{font-size:22px}
+  .owner-v2 .stat small{font-size:10.5px;margin-top:4px}
+
+  /* Grafik lebih kecil, selalu muat */
+  .owner-v2 .grid-2-chart{grid-template-columns:1fr 1fr;gap:12px}
+  .owner-v2 .grid-2-chart .card{padding:14px;margin-bottom:16px;min-width:0}
+  .owner-v2 .grid-2-chart .card > p.muted{display:none}
+  .owner-v2 .chart-wrap{max-width:210px}
+
+  /* Daftar panjang digulung di dalam kotaknya, bukan bikin halaman 20 ribu pixel */
+  .owner-v2 #page-beranda .table-wrap{max-height:min(58vh,460px);overflow:auto;overscroll-behavior:contain}
+  .owner-v2 #page-beranda .table-wrap thead th{position:sticky;top:0;z-index:1}
+
+  /* Kehadiran Harian: 7 hari selalu satu baris, kotak ringkasan rata */
+  .owner-v2 .kh-week-nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .owner-v2 .kh-day-btn{min-width:0;padding:7px 2px}
+  .owner-v2 .kh-day-wd{font-size:10px}
+  .owner-v2 .kh-day-num{font-size:12.5px}
+  .owner-v2 .kh-summary{display:flex;flex-wrap:wrap;gap:10px}
+  .owner-v2 .kh-summary .kh-stat{flex:1 1 calc(25% - 10px);min-width:0;padding:10px 6px}
+
+  /* Payroll: kartu per orang (bukan tabel yang kepotong) juga di lebar 769-1100 */
+  .owner-v2 #tblPayroll,.owner-v2 #tblPayroll tbody{display:block;width:100%}
+  .owner-v2 #tblPayroll thead{display:none}
+  .owner-v2 #tblPayroll tr{display:block;background:var(--gg-surface);border:1px solid var(--gg-border);border-radius:14px;margin-bottom:12px;padding:12px 14px;box-shadow:var(--gg-shadow-sm)}
+  .owner-v2 #tblPayroll td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;padding:5px 0;border:none;font-size:14px;background:none !important;white-space:normal}
+  .owner-v2 #tblPayroll td::before{color:var(--gg-muted);font-size:12px;text-align:left;white-space:nowrap}
+  .owner-v2 #tblPayroll td:nth-child(1){display:block;text-align:left;font-size:15px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--gg-border)}
+  .owner-v2 #tblPayroll td:nth-child(2),.owner-v2 #tblPayroll td:nth-child(3),.owner-v2 #tblPayroll td:nth-child(4),.owner-v2 #tblPayroll td:nth-child(5){display:none}
+  .owner-v2 #tblPayroll td:nth-child(6)::before{content:'Upah Pokok'}
+  .owner-v2 #tblPayroll td:nth-child(7)::before{content:'Upah Lembur'}
+  .owner-v2 #tblPayroll td:nth-child(8)::before{content:'Tunjangan'}
+  .owner-v2 #tblPayroll td:nth-child(9)::before{content:'Total'}
+  .owner-v2 #tblPayroll td:nth-child(10){font-size:14px;padding-top:5px;margin-top:0;border-top:0}
+  .owner-v2 #tblPayroll td:nth-child(10)::before{content:'Bonus';font-weight:400;font-size:12px;color:var(--gg-muted)}
+  .owner-v2 #tblPayroll td:nth-child(11)::before{content:'Potongan'}
+  .owner-v2 #tblPayroll td:nth-child(12){display:flex;gap:12px;margin-top:4px;padding-top:8px;font-size:20px;border-top:1px dashed var(--gg-border-2)}
+  .owner-v2 #tblPayroll td:nth-child(12)::before{content:'Total Bayar';font-weight:700;font-size:13px;color:var(--gg-text-2)}
+  .owner-v2 #tblPayroll td:nth-child(12) .btn{flex:none}
+  .owner-v2 #tblPayroll .pr-tun-val,.owner-v2 #tblPayroll .pr-bon-val,.owner-v2 #tblPayroll .pr-pot-val{margin-left:auto}
+  .owner-v2 #tblPayroll td:nth-child(13)::before{content:'Status'}
+  .owner-v2 #tblPayroll td:nth-child(14){display:flex;gap:8px;margin-top:10px;white-space:normal}
+  .owner-v2 #tblPayroll td:nth-child(14)::before{content:none}
+  .owner-v2 #tblPayroll td:nth-child(14) .btn{flex:1;justify-content:center}
+  .owner-v2 #tblPayroll tr.pr-nonaktif-sep td{display:block;text-align:left}
+  .owner-v2 #tblPayroll tr.pr-nonaktif-sep td::before{content:none}
+  .owner-v2 #tblPayroll tr.pr-pa-row td:nth-child(7){display:none}
+  .owner-v2 #tblPayroll tr.pr-pa-row td:nth-child(6)::before{content:'Upah Harian'}
+  .owner-v2 #tblPayroll .pr-name-cell{min-width:0}
+}
+
+/* Fold terlipat: foto-foto hadir boleh selebar kartu */
+@media (min-width:461px) and (max-width:640px) and (min-height:520px){
+  .owner-v2 .hadir-floating-right{max-width:100%}
+}
+
+/* Mulai lebar 600 (Fold terbuka): orang 2 kolom, angka 6 sejajar, payroll 2 kartu sejajar */
+@media (min-width:600px) and (max-width:1100px) and (min-height:520px){
+  .owner-v2 .pres-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .owner-v2 .pres-list .p-empty{grid-column:1 / -1}
+  .owner-v2 .stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .owner-v2 .stat{padding:11px 12px 10px}
+  .owner-v2 .stat small{font-size:9.5px;letter-spacing:.02em;gap:5px}
+  .owner-v2 .kh-summary .kh-stat{flex:1 1 calc(14.28% - 10px)}
+  .owner-v2 #tblPayroll tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .owner-v2 #tblPayroll tr{margin-bottom:0}
+  .owner-v2 #tblPayroll tr.pr-nonaktif-sep{grid-column:1 / -1}
+}
+
+/* -------------------------------------------------------------------- FOLD-A
+   Fold terlipat + terbuka tegak: menu pindah ke tab bar bawah (jempol nyampe). */
+@media (min-width:461px) and (max-width:820px) and (min-height:520px){
+  .owner-v2 #btnSidebar{display:none !important}
+  body.owner-v2.sidebar-open::before{display:none}
+  .owner-v2 .topbar{height:56px;padding:0 14px}
+  .owner-v2 #ownerEmail{display:none}
+  .owner-v2 .app-brand-word{font-size:14px;letter-spacing:.16em}
+  .owner-v2 .app-brand-tag{font-size:9.5px;padding:3px 7px}
+
+  .owner-v2 .sidebar,body.owner-v2.sidebar-open .sidebar{
+    position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;height:auto;overflow:visible;z-index:60;
+    padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));
+    background:#0d0d0d;border-right:0;border-top:1px solid var(--gg-hairline);
+    box-shadow:0 -10px 30px rgba(0,0,0,.5);transition:none;display:block;
+  }
+  .owner-v2 .sidebar nav{flex-direction:row;gap:4px;padding:0;max-width:560px;margin:0 auto}
+  .owner-v2 .sb-label{display:none}
+  .owner-v2 .sidebar .nav-link{
+    flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:5px 2px 4px;border-radius:14px;
+    font-size:10px;font-weight:600;line-height:1.15;text-align:center;
+  }
+  .owner-v2 .sidebar .nav-link{justify-content:flex-start}
+  .owner-v2 .sidebar .nav-link .nav-txt{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .owner-v2 .sidebar .nav-link.active{background:rgba(249,115,22,.10);box-shadow:none;color:var(--gg-primary-2)}
+  .owner-v2 .sidebar .nav-link.active::before{display:none}
+  .owner-v2 .nav-ic{width:34px;height:28px;flex:0 0 28px;border-radius:10px}
+  .owner-v2 .content{padding:16px 14px 104px}
+
+  /* Kode clock-out: dari dalam laci jadi chip kecil di bar atas */
+  .owner-v2 .sb-kode{
+    position:fixed;top:10px;right:92px;z-index:61;margin:0;padding:5px 11px;border-radius:999px;
+    display:flex;align-items:center;gap:7px;background:var(--gg-surface);
+  }
+  .owner-v2 .sb-kode-lbl{display:none}
+  .owner-v2 .sb-kode::before{content:'KODE';font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
+  .owner-v2 .sb-kode-val{margin:0;font-size:16px;letter-spacing:.14em;text-shadow:none}
+  .owner-v2 .sb-kode-timer{display:none}
+}
+
+/* -------------------------------------------------------------------- FOLD-B
+   Fold terbuka (mendatar): rel ikon tipis di kiri, isi 2 kolom. */
+@media (min-width:821px) and (max-width:1100px) and (min-height:520px){
+  .owner-v2 #btnSidebar{display:none !important}
+  .owner-v2 .topbar{height:56px;padding:0 18px}
+  .owner-v2 .layout{min-height:calc(100vh - 56px)}
+  .owner-v2 .sidebar{
+    position:sticky;top:56px;left:auto;width:84px;flex:0 0 84px;height:calc(100vh - 56px);padding:8px 0 12px;overflow:visible;
+    background:rgba(14,14,14,.72);
+  }
+  .owner-v2 .sidebar nav{padding:4px 8px;gap:4px}
+  .owner-v2 .sb-label{display:none}
+  .owner-v2 .sidebar .nav-link{flex-direction:column;gap:4px;padding:8px 2px 7px;font-size:10px;font-weight:600;line-height:1.2;text-align:center}
+  .owner-v2 .sidebar .nav-link.active::before{left:-8px}
+  .owner-v2 .nav-ic{width:34px;height:30px;flex:0 0 30px}
+  .owner-v2 .sb-kode{margin:auto 8px 0;padding:9px 4px 8px;text-align:center}
+  .owner-v2 .sb-kode-lbl{display:none}
+  .owner-v2 .sb-kode::before{content:'KODE';display:block;font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
+  .owner-v2 .sb-kode-val{font-size:17px;letter-spacing:.1em;margin:4px 0 2px}
+  .owner-v2 .sb-kode-timer{font-size:9px;line-height:1.2}
+  .owner-v2 .content{padding:18px 20px 40px}
+  .owner-v2 .page-title{font-size:24px}
+
+  /* Beranda 2 kolom: kiri = siapa lagi kerja, kanan = yang nunggu keputusan lu */
+  .owner-v2 #page-beranda .pres-list{grid-template-columns:1fr}
+  .owner-v2 #page-beranda.active{grid-template-rows:repeat(10,auto) minmax(0,1fr)}
+  .owner-v2 #page-beranda > #berandaTitle{grid-row:1}
+  .owner-v2 #page-beranda > #berandaDate{grid-row:2}
+  .owner-v2 #page-beranda > #hadirFloating{grid-row:3}
+  .owner-v2 #page-beranda > .pres-grid{grid-column:1 / 8;grid-row:4 / 12}
+  .owner-v2 #page-beranda > #izinAccBox{grid-column:8 / -1;grid-row:4}
+  .owner-v2 #page-beranda > #lemburAccBox{grid-column:8 / -1;grid-row:5}
+  .owner-v2 #page-beranda > #kasbonBox{grid-column:8 / -1;grid-row:6}
+  .owner-v2 #page-beranda > #barengBox{grid-column:8 / -1;grid-row:7}
+  .owner-v2 #page-beranda > #barengPantauBox{grid-column:8 / -1;grid-row:8}
+  .owner-v2 #page-beranda > #ultahBox{grid-column:8 / -1;grid-row:9}
+  .owner-v2 #page-beranda > #paFloating{grid-column:8 / -1;grid-row:10}
+  .owner-v2 #page-beranda > .stats{grid-row:12}
+  .owner-v2 #page-beranda > .grid-2-chart{grid-row:13}
+}

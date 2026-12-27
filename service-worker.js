@@ -3,7 +3,7 @@ const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) 
 const CACHE = PREFIX + 'v151';   // PR-CL150 pop-up update bentuk kartu
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
-  './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './manifest.json', './icon.svg', './js/update-banner.js'
+  './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'
 ];
 
 // Batas tunggu network sebelum fallback ke salinan cache (biar ga "stuck" pas sinyal lemot).
