@@ -23,7 +23,9 @@
     fileVersi: 'version.json',
     cekTiapMs: 15 * 60 * 1000,       // cek berkala selama aplikasi dibiarkan kebuka
     kunci: 'gg_update',              // awalan kunci sessionStorage
-    bawah: '16px',                   // jarak dari bawah (di atas garis aman HP)
+    // jarak dari bawah (di atas garis aman HP). Halaman yang punya menu/tab bar
+    // nempel di bawah bisa nggeser pop-up lewat CSS: :root{--ggupd-bawah:76px}
+    bawah: '16px',
     warna: {
       surface: 'var(--gg-surface,#161616)',
       teks: 'var(--gg-text,#f3f3f3)',
@@ -69,7 +71,7 @@
     if (document.getElementById('ggupd-gaya')) return;
     var w = CFG.warna;
     var css =
-      '.ggupd{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + ' + CFG.bawah + ');z-index:9999;display:flex;justify-content:center;padding:0 12px;pointer-events:none;font-family:inherit}' +
+      '.ggupd{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + var(--ggupd-bawah,' + CFG.bawah + '));z-index:9999;display:flex;justify-content:center;padding:0 12px;pointer-events:none;font-family:inherit}' +
       '.ggupd *{box-sizing:border-box}' +
       '.ggupd-box{pointer-events:auto;display:flex;align-items:center;gap:12px;width:100%;max-width:420px;padding:10px 10px 10px 12px;border-radius:18px;color:' + w.teks + ';background:' + w.surface + ';border:1px solid ' + w.aksen + ';box-shadow:0 14px 34px rgba(0,0,0,.32);animation:ggupd-masuk .5s cubic-bezier(.16,1,.3,1) both}' +
       '@supports (border-color:color-mix(in srgb,red 50%,blue)){.ggupd-box{border-color:color-mix(in srgb,' + w.aksen + ' 50%,' + w.garis + ')}}' +
