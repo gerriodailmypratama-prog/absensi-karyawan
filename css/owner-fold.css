@@ -139,7 +139,7 @@
   .owner-v2 .sidebar,body.owner-v2.sidebar-open .sidebar{
     position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;height:auto;overflow:visible;z-index:60;
     padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));
-    background:rgba(12,12,12,.97);border-right:0;border-top:1px solid var(--gg-hairline);
+    background:#0d0d0d;border-right:0;border-top:1px solid var(--gg-hairline);
     box-shadow:0 -10px 30px rgba(0,0,0,.5);transition:none;display:block;
   }
   .owner-v2 .sidebar nav{flex-direction:row;gap:4px;padding:0;max-width:560px;margin:0 auto}
