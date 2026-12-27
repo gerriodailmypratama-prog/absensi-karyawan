@@ -37,6 +37,11 @@
   .owner-v2 .hadir-floating{align-items:center;padding:16px 18px 16px 22px}
   .owner-v2 .hadir-title .pres-count{font-size:20px;font-weight:800;padding:2px 14px;letter-spacing:-.01em}
   .owner-v2 .hadir-floating-left .hadir-title{font-size:15px;gap:12px}
+  .owner-v2 .hadir-floating-right{max-width:68%}
+  .owner-v2 .hadir-floating-right .hadir-avatar,
+  .owner-v2 .hadir-floating-right img.hadir-avatar{
+    width:32px !important;height:32px !important;max-width:32px !important;max-height:32px !important;margin-left:-8px !important;
+  }
 
   /* Kartu siapa kerja / istirahat / pulang: orangnya 2 kolom, jam ditumpuk */
   .owner-v2 .pres-grid{grid-template-columns:1fr;gap:12px;margin-bottom:16px}
@@ -136,7 +141,8 @@
     flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:5px 2px 4px;border-radius:14px;
     font-size:10px;font-weight:600;line-height:1.15;text-align:center;
   }
-  .owner-v2 .sidebar .nav-link .nav-txt{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .owner-v2 .sidebar .nav-link{justify-content:flex-start}
+  .owner-v2 .sidebar .nav-link .nav-txt{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
   .owner-v2 .sidebar .nav-link.active{background:rgba(249,115,22,.10);box-shadow:none;color:var(--gg-primary-2)}
   .owner-v2 .sidebar .nav-link.active::before{display:none}
   .owner-v2 .nav-ic{width:34px;height:28px;flex:0 0 28px;border-radius:10px}
@@ -147,8 +153,8 @@
     position:fixed;top:10px;right:92px;z-index:61;margin:0;padding:5px 11px;border-radius:999px;
     display:flex;align-items:center;gap:7px;background:var(--gg-surface);
   }
-  .owner-v2 .sb-kode-lbl{font-size:0;letter-spacing:0}
-  .owner-v2 .sb-kode-lbl::before{content:'KODE';font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
+  .owner-v2 .sb-kode-lbl{display:none}
+  .owner-v2 .sb-kode::before{content:'KODE';font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
   .owner-v2 .sb-kode-val{margin:0;font-size:16px;letter-spacing:.14em;text-shadow:none}
   .owner-v2 .sb-kode-timer{display:none}
 }
@@ -169,14 +175,15 @@
   .owner-v2 .sidebar .nav-link.active::before{left:-8px}
   .owner-v2 .nav-ic{width:34px;height:30px;flex:0 0 30px}
   .owner-v2 .sb-kode{margin:auto 8px 0;padding:9px 4px 8px;text-align:center}
-  .owner-v2 .sb-kode-lbl{font-size:0;letter-spacing:0}
-  .owner-v2 .sb-kode-lbl::before{content:'KODE';font-size:9px;font-weight:700;letter-spacing:.1em}
+  .owner-v2 .sb-kode-lbl{display:none}
+  .owner-v2 .sb-kode::before{content:'KODE';display:block;font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
   .owner-v2 .sb-kode-val{font-size:17px;letter-spacing:.1em;margin:4px 0 2px}
   .owner-v2 .sb-kode-timer{font-size:9px;line-height:1.2}
   .owner-v2 .content{padding:18px 20px 40px}
   .owner-v2 .page-title{font-size:24px}
 
   /* Beranda 2 kolom: kiri = siapa lagi kerja, kanan = yang nunggu keputusan lu */
+  .owner-v2 #page-beranda .pres-list{grid-template-columns:1fr}
   .owner-v2 #page-beranda.active{grid-template-rows:repeat(10,auto) minmax(0,1fr)}
   .owner-v2 #page-beranda > #berandaTitle{grid-row:1}
   .owner-v2 #page-beranda > #berandaDate{grid-row:2}
