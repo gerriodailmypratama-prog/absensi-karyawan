@@ -1,6 +1,6 @@
 // Salinan uji coba di /uji/ punya cache sendiri supaya tidak saling hapus dengan app asli.
 const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) ? 'absensi-uji-' : 'absensi-';
-const CACHE = PREFIX + 'v150';   // PR-CL148 izin rentang tanggal
+const CACHE = PREFIX + 'v151';   // PR-CL150 pop-up update bentuk kartu
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
   './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'
