@@ -129,6 +129,8 @@
 /* -------------------------------------------------------------------- FOLD-A
    Fold terlipat + terbuka tegak: menu pindah ke tab bar bawah (jempol nyampe). */
 @media (min-width:461px) and (max-width:820px) and (min-height:520px){
+  /* PR-CL150: pop-up update (js/update-banner.js) duduk di atas tab bar bawah, bukan nutupin */
+  :root{--ggupd-bawah:92px}
   .owner-v2 #btnSidebar{display:none !important}
   body.owner-v2.sidebar-open::before{display:none}
   .owner-v2 .topbar{height:56px;padding:0 14px}
