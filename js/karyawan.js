@@ -95,9 +95,8 @@ function updateClockInLock(){
   const btnCi = document.getElementById('btnClockIn');
   if (!btnCi) return;
   const elapsed = Date.now() - lastClockOutMs;
+  updateTileAbsen();
   if (lastClockOutMs > 0 && elapsed < CLOCKIN_HARD_LOCK_MS){
-    btnCi.disabled = true;
-    btnCi.style.opacity = '0.45';
     btnCi.title = 'Tunggu ' + Math.ceil((CLOCKIN_HARD_LOCK_MS - elapsed)/1000) + ' detik (baru saja Clock Out)';
     if (__clockInLockTimer) clearTimeout(__clockInLockTimer);
     __clockInLockTimer = setTimeout(updateClockInLock, 1000);
@@ -105,8 +104,69 @@ function updateClockInLock(){
     btnCi.title = '';
     if (typeof updatePauseTilesUI === 'function') updatePauseTilesUI();
   }
-} // semua event sesi shift aktif, ASC by ts
+}
+// PR-CL152: Clock In cuma hidup kalau status udah kebaca DAN memang gak ada sesi yang jalan.
+function updateTileAbsen(){
+  const siap = statusSiap();
+  const ci = $('btnClockIn'), co = $('btnClockOut');
+  if (ci){
+    const jeda = lastClockOutMs > 0 && (Date.now() - lastClockOutMs) < CLOCKIN_HARD_LOCK_MS;
+    ci.disabled = !siap || sesiKebuka() || jeda;
+    ci.style.opacity = ci.disabled ? '0.45' : '1';
+  }
+  if (co){
+    co.disabled = !siap;
+    if (!siap){ co.style.opacity = '0.45'; co.dataset.belumSiap = '1'; }
+    else if (co.dataset.belumSiap === '1'){ co.style.opacity = '1'; co.dataset.belumSiap = '0'; }
+  }
+  if (!siap){
+    const t = bacaGagal ? 'belum kebaca' : 'memuat…';
+    ['sClockIn', 'sClockOut'].forEach(id => { const e = $(id); if (e) e.textContent = t; });
+  }
+  kartuBelumSiap(siap);
+}
+function kartuBelumSiap(siap){
+  let k = $('statusBelumSiap');
+  if (siap){ if (k) k.remove(); return; }
+  if (!k){
+    const grid = document.querySelector('.action-grid'); if (!grid || !grid.parentNode) return;
+    k = document.createElement('div');
+    k.id = 'statusBelumSiap'; k.className = 'card'; k.setAttribute('role', 'status');
+    k.style.cssText = 'border-left:3px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
+    k.innerHTML = '<div><b></b><br><small class="muted">Tombolnya nyala sendiri kalau udah kebaca. Absen yang udah kecatat gak ilang.</small></div>'
+      + '<button type="button" class="btn btn-sm" style="margin-top:0">Coba lagi</button>';
+    k.querySelector('button').onclick = () => bacaUlangStatus();
+    grid.parentNode.insertBefore(k, grid);
+  }
+  const j = bacaGagal ? 'Status absen belum kebaca, sinyal lagi jelek' : 'Lagi baca status absen kamu…';
+  const b = k.querySelector('b'); if (b.textContent !== j) b.textContent = j;
+}
+// semua event sesi shift aktif, ASC by ts
 let isSubmitting = false; // global lock untuk mencegah double-submit (race condition)
+
+// ===== PR-CL152: "belum kebaca" JANGAN dianggap "belum masuk" =====
+// Kejadian 27 Des 2026 (Bunga & Restu, 18.20): aplikasi dibuka lagi di tengah shift, server lagi
+// lambat, layar masih "-" semua dan tombol Clock In udah bisa dipencet -> mereka masuk DUA KALI.
+// Sejak ini tombol absen baru hidup sesudah data karyawan + sesi hari ini bener-bener kebaca.
+// Penjaga keduanya di database: trigger absensi.jaga_clock_in_dobel (migrasi 0031).
+const BATAS_BACA_MS = 12 * 1000;   // baca status lebih lama dari ini = dianggap gagal, dicoba lagi
+let profilSiap = false;            // data karyawan (wajib kode, mode PA, nonaktif) udah kepasang
+let sesiSiap = false;              // sesi absen udah pernah kebaca dari server
+let bacaGagal = false;             // percobaan terakhir gagal -> kasih tau orangnya
+let sesiUrut = 0, sesiTerpasang = 0;   // jawaban lama yang nyampe belakangan jangan nimpa yang baru
+let sesiMenurutServer = false;     // server nolak Clock In karena sesi masih jalan -> ikutin server
+function statusSiap(){ return !!(saya && profilSiap && sesiSiap); }
+function sesiKebuka(){ return hasInSession('clock_in') && !hasInSession('clock_out') && !hasInSession('overtime_out'); }
+function batasWaktu(janji, ms){
+  let t;
+  return Promise.race([
+    Promise.resolve(janji),
+    new Promise((_, gagal) => { t = setTimeout(() => gagal(new Error('Koneksi internet lambat (network timeout)')), ms); })
+  ]).finally(() => clearTimeout(t));
+}
+// Pop-up update (js/update-banner.js) nanya ke sini dulu: jangan muat ulang di tengah orang absen.
+window.ggSibuk = () => isSubmitting || cekMasuk || !!document.querySelector('.modal:not(.hidden)');
+let cekMasuk = false;              // lagi mastiin status ke server sebelum buka kamera
 let userProfile = { nama:'', namaPanggilan:'', jamKerja:9, foto:'', wajibKode:false, kodeAdmin:false, noShiftBarrier:false, liburHari:null, liburRequest:null };
 // Daftar yang belum diisi (rekening/KTP). Default dianggap kurang semua sampai baris kebaca,
 // biar akun baru yang datanya belum lengkap juga tetap dapat notif lengkapi profil.
@@ -517,7 +577,7 @@ function updateBreakToggleUI(){
   if (lbl) lbl.textContent = active ? 'Selesai Istirahat / Pause' : 'Istirahat / Pause';
   btn.classList.toggle('tile-afterbreak', active);
   btn.classList.toggle('tile-break', !active);
-  btn.disabled = isSubmitting || !hasInSession('clock_in') || hasInSession('clock_out');
+  btn.disabled = isSubmitting || !statusSiap() || !hasInSession('clock_in') || hasInSession('clock_out');
   btn.style.opacity = btn.disabled ? '0.45' : '1';
 }
 
@@ -693,6 +753,20 @@ async function urlTayang(ember, path){
 
 async function loadUserProfile(){
   try{
+    // PR-CL152: bacaan tambahan jalan barengan; yang macet dilewat (sama kayak gagal), absen gak ketahan.
+    const BACA = q => batasWaktu(q, 8000).catch(error => ({ data: null, error }));
+    const _foto = batasWaktu(urlTayang(EMBER_PROFIL, saya && saya.foto_url), 8000).catch(() => '');
+    const _libur = BACA(sb.from('libur_request')
+      .select('pilihan, status, created_at')
+      .order('created_at', { ascending: false }).limit(1));
+    const _kasbon = BACA(sb.from('kasbon_request')
+      .select('jumlah, alasan, status, periode, periode_label, disetujui_jumlah, catatan_owner, created_at')
+      .order('created_at', { ascending: false }).limit(1));
+    // PR-CL91: slip gaji — potretnya ditulis owner ke baris payroll periode itu.
+    const _slip = BACA(sb.from('payroll_status')
+      .select('slip, dibayar_at, periode')
+      .eq('status', 'dibayar').not('slip', 'is', null)
+      .order('dibayar_at', { ascending: false, nullsFirst: false }).limit(1));
     let nama='', namaPanggilan='', jamKerja=9, foto='', gpsExempt=false, wajibKode=false, kodeAdmin=false, noShiftBarrier=false, liburHari=null, liburRequest=null;
     try{
       const u = saya;
@@ -719,7 +793,7 @@ async function loadUserProfile(){
         sayaSpv = (u.peran === 'spv' || u.peran === 'owner');
         const _hariIniWib = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
         modePA = !!(u.pa_mulai && String(u.pa_mulai) <= _hariIniWib);
-        foto = await urlTayang(EMBER_PROFIL, u.foto_url);
+        foto = await _foto;
         // Cek kelengkapan profil (rekening + KTP) buat notif "Lengkapi Profil" pas login.
         profilKurang = [];
         if (!String(u.nama_bank||'').trim() || !String(u.nomor_rekening||'').trim() || !String(u.atas_nama_rek||'').trim()) profilKurang.push('Rekening bank &mdash; tujuan transfer gaji');
@@ -736,26 +810,18 @@ async function loadUserProfile(){
     // dokumen karyawan; di sini jadi barisnya sendiri. Yang dipakai tetap yang
     // PALING BARU, jadi perilakunya sama dengan versi lama yang cuma simpan satu.
     try{
-      const { data } = await sb.from('libur_request')
-        .select('pilihan, status, created_at')
-        .order('created_at', { ascending: false }).limit(1);
+      const { data } = await _libur;
       const r = data && data[0];
       if (r && Array.isArray(r.pilihan)) liburRequest = r.pilihan.map(Number);
     }catch(e){ console.warn('libur request load err:', e); }
 
     try{
-      const { data } = await sb.from('kasbon_request')
-        .select('jumlah, alasan, status, periode, periode_label, disetujui_jumlah, catatan_owner, created_at')
-        .order('created_at', { ascending: false }).limit(1);
+      const { data } = await _kasbon;
       kasbonRequest = (data && data[0]) || null;
     }catch(e){ console.warn('kasbon request load err:', e); }
 
-    // PR-CL91: slip gaji — potretnya ditulis owner ke baris payroll periode itu.
     try{
-      const { data } = await sb.from('payroll_status')
-        .select('slip, dibayar_at, periode')
-        .eq('status', 'dibayar').not('slip', 'is', null)
-        .order('dibayar_at', { ascending: false, nullsFirst: false }).limit(1);
+      const { data } = await _slip;
       const r = data && data[0];
       slipData = r && r.slip ? Object.assign({}, r.slip, { paidAt: stempel(r.dibayar_at) }) : null;
     }catch(e){ console.warn('slip load err:', e); }
@@ -803,15 +869,19 @@ function timeToTodayDate(hhmm){
 
 // ===== LOAD ACTIVE SESSION =====
 async function loadActiveSession(){
-  sessionCache = [];
+  // PR-CL152: sesi lama JANGAN dikosongin sebelum jawaban baru nyampe. Dulu dikosongin duluan,
+  // jadi tiap refresh (30 detik / balik ke aplikasi) ada jeda di mana orang keliatan belum masuk.
+  const urut = ++sesiUrut;
   const since = new Date(Date.now() - SESSION_WINDOW_MS).toISOString();
-  const { data, error } = await sb
+  const { data, error } = await batasWaktu(sb
     .from('absensi')
     .select(KOLOM_ABSEN)
     .eq('karyawan_id', saya.id)
     .gte('ts', since)
-    .order('ts', { ascending: true });
+    .order('ts', { ascending: true }), BATAS_BACA_MS);
   if (error) throw error;
+  if (urut < sesiTerpasang) return;
+  sesiTerpasang = urut;
   const all = (data || []).map(bungkusEvent).filter(r => r.ts);
   let openCiIdx = -1;
   for (let i = all.length - 1; i >= 0; i--){
@@ -830,7 +900,7 @@ async function loadActiveSession(){
     const __ciTs = all[openCiIdx].ts && all[openCiIdx].ts.toMillis ? all[openCiIdx].ts.toMillis() : 0;
     // Barrier "lupa clock out" — TAPI karyawan yang di-exempt (noShiftBarrier, mis. admin nginap Mila) ga kena,
     // biar sesi lembur panjang >18 jam tetap bisa ditutup sendiri (Selesai Lembur), ga ke-reset.
-    const __maxShift = userProfile.noShiftBarrier ? (72 * 60 * 60 * 1000) : MAX_SHIFT_MS;
+    const __maxShift = (sesiMenurutServer || (saya && saya.no_shift_barrier === true)) ? (72 * 60 * 60 * 1000) : MAX_SHIFT_MS;
     if (__ciTs && (Date.now() - __ciTs) > __maxShift) {
       openCiIdx = -1;
     }
@@ -848,7 +918,10 @@ async function loadActiveSession(){
     sessionCache = all.slice(openCiIdx);
   } else {
     sessionCache = [];
+    sesiMenurutServer = false;
   }
+  sesiSiap = true;
+  bacaGagal = false;
   renderStatuses();
   updateWorkCountdown();
   if (!isCurrentlyOnBreak()) window.__breakOverPrompted = false;
@@ -867,23 +940,51 @@ function renderStatuses(){
 
 function updatePauseTilesUI(){
   updateBreakToggleUI();
+  updateTileAbsen();
 }
+
+// PR-CL152: sesudah nyimpen absen. Absennya UDAH masuk; kalau baca ulangnya gagal jangan dibilang
+// "gagal menyimpan" (dulu gitu, dan orang disuruh coba lagi). Kunci tombol sampai status kebaca.
+async function segarkanSesudahSimpan(){
+  try{ await loadActiveSession(); }
+  catch(e){ console.warn('baca ulang sesudah simpan:', e); sesiSiap = false; bacaGagal = true; updatePauseTilesUI(); }
+}
+// Tombol "Coba lagi" + percobaan otomatis tiap 5 detik selama status belum kebaca.
+function bacaUlangStatus(){
+  if (!__mulaiBeres) return cobaMulai();
+  if (!statusSiap()) return refreshAbsenState();
+}
+setInterval(() => { if (!document.hidden && __sesiLogin && (!__mulaiBeres || !statusSiap())) bacaUlangStatus(); }, 5000);
 
 // Pengganti onAuthStateChanged. Dijaga sekali jalan: onAuthStateChange bisa
 // menyala beberapa kali (INITIAL_SESSION, TOKEN_REFRESHED) dan kita ga mau
 // halaman disiapkan berkali-kali.
 let __sudahMulai = false;
+var __sesiLogin = null, __lagiMulai = false, __mulaiBeres = false;   // var: dipakai timer di atas sebelum baris ini jalan
+updateTileAbsen();   // PR-CL152: dari awal tombol mati sampai status kebaca
 sb.auth.onAuthStateChange(async (event, session) => {
   if (!session){ location.replace('index.html'); return; }
   if (__sudahMulai) return;
   __sudahMulai = true;
-  try{ await mulaiHalaman(session); }
-  catch(e){ window.ggSiap?.(true); console.error('mulai halaman', e); alert(pesanRamah(e)); }
+  __sesiLogin = session;
+  await cobaMulai();
 });
+// PR-CL152: gagal mulai (sinyal) dulu cuma alert lalu halamannya mati dengan tombol nyala semua.
+// Sekarang tombol tetap terkunci, orangnya dikasih tau, dan dicoba lagi sendiri.
+async function cobaMulai(){
+  if (__lagiMulai || __mulaiBeres) return;
+  __lagiMulai = true;
+  try{ await mulaiHalaman(__sesiLogin); }
+  catch(e){
+    console.error('mulai halaman', e);
+    if (!statusSiap()){ bacaGagal = true; updatePauseTilesUI(); }
+    window.ggSiap?.(true);
+  } finally { __lagiMulai = false; }
+}
 
 async function mulaiHalaman(session){
   currentUser = session.user;
-  saya = await karyawanSaya({ paksaSegar: true });
+  saya = await batasWaktu(karyawanSaya({ paksaSegar: true }), BATAS_BACA_MS);
   if (!saya){
     // Akunnya ada tapi belum didaftarkan sebagai karyawan — jangan kasih layar
     // kosong, balikin ke halaman depan yang memang menjelaskan langkahnya.
@@ -892,8 +993,10 @@ async function mulaiHalaman(session){
   }
   if (saya.peran === 'owner'){ location.replace('owner.html'); return; }
 
-  await loadUserProfile();
-  await loadActiveSession();
+  // PR-CL152: profil & sesi dibaca barengan (dulu 7 bacaan antri satu-satu, 13 detik di HP Restu).
+  await Promise.all([ loadUserProfile().then(() => { profilSiap = true; }), loadActiveSession() ]);
+  __mulaiBeres = true;
+  renderStatuses(); updateWorkCountdown(); updatePauseTilesUI();
   window.ggSiap?.();   // PR-CL151: nama & status absen udah keisi (sebelum popup lupa clock-out)
   await checkForgottenClockOut();
   refreshLocStatus();
@@ -1138,7 +1241,7 @@ $('btnSelfieShoot').onclick = async ()=>{
   isSubmitting = true;
   try {
     await saveAttendance(Object.assign({ tipe: currentType, foto_selfie: selfieUrl || null }, lok, extra));
-    await loadActiveSession();
+    await segarkanSesudahSimpan();
     if (currentType === 'overtime_out') { try{ await muatLemburAcc(); }catch(e){} }
     // Sanksi foto profil (PR-CL111): sudah diwarning sejak hari ke-2, masuk hari ke-3 masih belum upload
     // -> selfie absen barusan otomatis jadi foto profil. Bisa diganti kapan aja lewat menu Profil.
@@ -1162,7 +1265,11 @@ $('btnSelfieShoot').onclick = async ()=>{
       }
     }catch(e){ console.warn('auto foto profil dari absen gagal:', e); }
   } catch(e){
-    alert('Gagal menyimpan absen: ' + (e.message||'unknown') + '. Coba lagi.');
+    // PR-CL152: server bilang sesinya masih jalan -> tampilin sesi itu, jangan suruh coba lagi.
+    if (e && e.hint === 'sesi_masih_jalan') sesiMenurutServer = true;
+    await segarkanSesudahSimpan();   // bisa jadi absennya sempat masuk sebelum sinyal putus
+    alert(e && e.hint === 'sesi_masih_jalan' ? e.message
+      : 'Gagal menyimpan absen: ' + (e.message||'unknown') + '. Cek dulu jam di tombolnya; kalau belum kecatat, coba lagi.');
   } finally {
     isSubmitting = false;
     hideSavingOverlay();
@@ -1197,7 +1304,7 @@ async function doNoSelfieAction(type, extra={}){
 isSubmitting = true;
     try {
     await saveAttendance(Object.assign({ tipe:type }, lok, extra));
-    await loadActiveSession();
+    await segarkanSesudahSimpan();
   } finally {
     isSubmitting = false;
   }
@@ -1569,6 +1676,20 @@ async function handleAction(type){
     alert('Akun kamu sudah dinonaktifkan, jadi tidak bisa absen lagi. Kalau ini keliru, hubungi owner ya.');
     return;
   }
+  // PR-CL152: status belum kebaca = jangan nebak.
+  if (!statusSiap()){
+    alert('Status absen kamu belum kebaca, tunggu sebentar ya. Absen yang tadi aman.');
+    bacaUlangStatus();
+    return;
+  }
+  // PR-CL152: sebelum buka kamera Clock In, pastiin ke server dulu (layar bisa aja udah basi).
+  if (type === 'clock_in'){
+    if (cekMasuk) return;
+    cekMasuk = true;
+    try{ await loadActiveSession(); }
+    catch(e){ alert('Belum bisa mastiin status absen kamu ke server. Cek sinyal, lalu tap lagi.'); return; }
+    finally{ cekMasuk = false; }
+  }
   // (foto profil opsional) tidak lagi memblokir aksi kalau belum upload foto
   const err = validateSequence(type);
   if (err){ alert(err); return; }
@@ -1690,7 +1811,7 @@ async function handleClockOut(){
         in_radius: bi ? bi.in_radius : null,
         auto_cap: true
       });
-      await loadActiveSession();
+      await segarkanSesudahSimpan();
     } finally {
       isSubmitting = false;
     }
@@ -1758,7 +1879,7 @@ const [h,m]=s.split(':');const eh=String((parseInt(h)+1)%24).padStart(2,'0');con
   ]);
   if (error){ alert('Gagal menyimpan istirahat: ' + pesanRamah(error)); return; }
   $('breakRangeModal').classList.add('hidden');
-  await loadActiveSession();
+  await segarkanSesudahSimpan();
   proceedClockOut();
 };
 
@@ -1858,7 +1979,10 @@ async function refreshAbsenState(){
   try{
     if(!saya || !saya.id) return;
     await loadActiveSession();
-  }catch(err){ console.warn('refreshAbsenState error', err); }
+  }catch(err){
+    console.warn('refreshAbsenState error', err);
+    if (!sesiSiap){ bacaGagal = true; updatePauseTilesUI(); }   // PR-CL152
+  }
 }
 setInterval(refreshAbsenState, 30000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refreshAbsenState(); });
@@ -2028,6 +2152,7 @@ function updateLemburTile(){
 setInterval(updateLemburTile, 1000);
 
 async function klikTileLembur(){
+  if (!statusSiap()){ alert('Status absen kamu belum kebaca, tunggu sebentar ya.'); bacaUlangStatus(); return; }
   if (lemburAlurLama()) return autoOtThenOut();
   if (sayaNonaktif){ alert('Akun kamu sudah dinonaktifkan, jadi tidak bisa absen lagi. Kalau ini keliru, hubungi owner ya.'); return; }
   if (sedangLembur()) return handleAction('overtime_out');

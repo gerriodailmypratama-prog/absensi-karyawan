@@ -129,7 +129,9 @@ let _cacheSaya = null;
 
 export async function karyawanSaya({ paksaSegar = false } = {}) {
   if (_cacheSaya && !paksaSegar) return _cacheSaya;
-  const { data: { user } } = await sb.auth.getUser();
+  const { data: { user }, error: eAkun } = await sb.auth.getUser();
+  // PR-CL152: sinyal putus BUKAN "akun gak terdaftar" — lempar biar dicoba lagi.
+  if (eAkun && eAkun.name === 'AuthRetryableFetchError') throw eAkun;
   if (!user) return null;
 
   const { data, error } = await sb
