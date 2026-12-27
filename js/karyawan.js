@@ -878,7 +878,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
   if (__sudahMulai) return;
   __sudahMulai = true;
   try{ await mulaiHalaman(session); }
-  catch(e){ console.error('mulai halaman', e); alert(pesanRamah(e)); }
+  catch(e){ window.ggSiap?.(true); console.error('mulai halaman', e); alert(pesanRamah(e)); }
 });
 
 async function mulaiHalaman(session){
@@ -894,6 +894,7 @@ async function mulaiHalaman(session){
 
   await loadUserProfile();
   await loadActiveSession();
+  window.ggSiap?.();   // PR-CL151: nama & status absen udah keisi (sebelum popup lupa clock-out)
   await checkForgottenClockOut();
   refreshLocStatus();
   try{ showLengkapiProfilNotice(); }catch(e){}
