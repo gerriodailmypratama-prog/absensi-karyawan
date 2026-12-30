@@ -1,6 +1,6 @@
 // Salinan uji coba di /uji/ punya cache sendiri supaya tidak saling hapus dengan app asli.
 const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) ? 'absensi-uji-' : 'absensi-';
-const CACHE = PREFIX + 'v158';   // PR-CL157 Izin + Lapor Masalah jadi kotak (enam kotak), rincian kebuka pas dipencet
+const CACHE = PREFIX + 'v159';   // PR-CL158 update gak macet lagi di tab Dashboard Owner yang ditinggal
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
   './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'
@@ -15,18 +15,25 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
+  let adaVersiLama = false;
+  const beres = (async () => {
     // Hapus cache versi lama.
     const keys = await caches.keys();
     // Cuma cache milik app ini sendiri (app asli vs salinan uji coba tidak saling hapus).
     const punyaSaya = k => PREFIX === 'absensi-' ? (k.startsWith('absensi-') && !k.startsWith('absensi-uji-')) : k.startsWith(PREFIX);
     const lama = keys.filter(k => k !== CACHE && punyaSaya(k));
+    adaVersiLama = lama.length > 0;
     await Promise.all(lama.map(k => caches.delete(k)));
     // Ambil alih semua tab yang lagi kebuka biar SW baru langsung dipakai (ga nunggu semua tab ditutup).
     if (self.clients && self.clients.claim) await self.clients.claim();
-    // PR-CL155: ada versi baru (bukan pasang pertama) -> tab Dashboard Owner yang lagi ditinggal muat ulang sendiri.
-    if (lama.length) await muatUlangTabOwnerDitinggal();
-  })());
+  })();
+  e.waitUntil(beres);
+  // PR-CL155: ada versi baru (bukan pasang pertama) -> tab Dashboard Owner yang lagi ditinggal muat ulang sendiri.
+  // PR-CL158 (31 Des 2026): muat ulangnya HARUS di luar waitUntil. Dulu ditunggu di dalamnya, padahal
+  // navigasi tab itu dilayani service worker yang sama dan baru jalan sesudah aktivasi selesai, sementara
+  // aktivasi nunggu navigasinya: saling tunggu. Akibatnya tab owner yang ditinggal macet (tombol Update
+  // muter terus, refresh gantung) sampai tabnya ditutup. Sekarang aktivasi kelar dulu, baru tab dimuat ulang.
+  beres.then(() => { if (adaVersiLama) setTimeout(() => { muatUlangTabOwnerDitinggal(); }, 300); }, () => {});
 });
 
 // PR-CL155 (30 Des 2026): tab Dashboard Owner yang dibiarin kebuka terus jalan pakai kode lama sampai
@@ -47,9 +54,10 @@ async function muatUlangTabOwnerDitinggal() {
     const semua = await self.clients.matchAll({ type: 'window', includeUncontrolled: false });
     for (const c of semua) {
       if (!tabOwnerDitinggal(c) || typeof c.navigate !== 'function') continue;
-      try { await c.navigate(c.url); n++; } catch (_) { /* tab udah ditutup / gak bisa dipindah: biarin */ }
+      // PR-CL158: gak ditunggu satu-satu, biar satu tab yang lambat gak nahan tab lain.
+      try { Promise.resolve(c.navigate(c.url)).catch(() => { /* tab udah ditutup / gak bisa dipindah: biarin */ }); n++; } catch (_) { /* biarin */ }
     }
-  } catch (_) { /* jangan sampai gagal muat ulang ngegagalin aktivasi */ }
+  } catch (_) { /* gagal muat ulang jangan sampai jadi error */ }
   return n;
 }
 
