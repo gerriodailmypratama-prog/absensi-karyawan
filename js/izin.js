@@ -49,7 +49,9 @@ export async function renderIzinSaya(box){
     const { data, error } = await baca('izin_saya');
     if (error) throw error;
     rows = data || [];
-  }catch(e){ console.warn('izin saya:', e); box.classList.add('hidden'); return; }
+  }catch(e){ console.warn('izin saya:', e); box.classList.add('hidden'); try{ box.dispatchEvent(new CustomEvent('gg-ringkas', { detail: { gagal: true } })); }catch(_){} return; }
+  // PR-CL157: kabarin ringkasannya ke kotak Izin (js/enam-kotak.js).
+  try{ box.dispatchEvent(new CustomEvent('gg-ringkas', { detail: { rows } })); }catch(_){}
   const hari = hariIniWib();
   box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
     + '<div class="lembur-head" style="margin:0">📝 Izin Kamu</div>'

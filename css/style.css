@@ -849,3 +849,19 @@ input.kh-time.kh-save-err{background:var(--gg-danger-bg) !important;border-color
 .lapor-tag.no{background:var(--gg-danger-bg);color:var(--gg-danger-t)}
 .lapor-tirai{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:9999;padding:14px;cursor:zoom-out}
 .lapor-tirai img{max-width:100%;max-height:90vh;border-radius:12px}
+
+/* PR-CL157: kotak Izin + Lapor Masalah (enam kotak). Rinciannya kebuka pas kotaknya dipencet. */
+.tile-izin{color:#38bdf8}
+.tile-izin .tile-icon{background:rgba(56,189,248,.13)}
+.tile-izin:hover{border-color:#38bdf8}
+.tile-lapor{color:#f472b6}
+.tile-lapor .tile-icon{background:rgba(244,114,182,.13)}
+.tile-lapor:hover{border-color:#f472b6}
+.action-tile.tile-lebar{grid-column:1 / -1;min-height:0}
+.action-tile.tile-aktif{border-color:currentColor !important}
+.action-tile.tile-perlu{border-color:#f59e0b !important}
+.action-tile.tile-perlu .tile-status{background:rgba(245,158,11,.18);color:#fde68a}
+body.enam-kotak #izinSayaCard:not(.buka),
+body.enam-kotak #laporSayaCard:not(.buka),
+body.enam-kotak #laporSaksiCard:not(.buka){display:none}
+body.enam-kotak #izinSayaCard,body.enam-kotak #laporSayaCard,body.enam-kotak #laporSaksiCard{scroll-margin-top:84px}
