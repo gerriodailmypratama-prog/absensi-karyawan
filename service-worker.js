@@ -1,6 +1,6 @@
 // Salinan uji coba di /uji/ punya cache sendiri supaya tidak saling hapus dengan app asli.
 const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) ? 'absensi-uji-' : 'absensi-';
-const CACHE = PREFIX + 'v155';   // PR-CL154 dashboard owner hemat baca
+const CACHE = PREFIX + 'v156';   // PR-CL155 tab Dashboard Owner lama muat ulang sendiri
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
   './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'
@@ -20,11 +20,38 @@ self.addEventListener('activate', e => {
     const keys = await caches.keys();
     // Cuma cache milik app ini sendiri (app asli vs salinan uji coba tidak saling hapus).
     const punyaSaya = k => PREFIX === 'absensi-' ? (k.startsWith('absensi-') && !k.startsWith('absensi-uji-')) : k.startsWith(PREFIX);
-    await Promise.all(keys.filter(k => k !== CACHE && punyaSaya(k)).map(k => caches.delete(k)));
+    const lama = keys.filter(k => k !== CACHE && punyaSaya(k));
+    await Promise.all(lama.map(k => caches.delete(k)));
     // Ambil alih semua tab yang lagi kebuka biar SW baru langsung dipakai (ga nunggu semua tab ditutup).
     if (self.clients && self.clients.claim) await self.clients.claim();
+    // PR-CL155: ada versi baru (bukan pasang pertama) -> tab Dashboard Owner yang lagi ditinggal muat ulang sendiri.
+    if (lama.length) await muatUlangTabOwnerDitinggal();
   })());
 });
+
+// PR-CL155 (30 Des 2026): tab Dashboard Owner yang dibiarin kebuka terus jalan pakai kode lama sampai
+// ada yang mencet "Perbarui". Tab lama begitu yang bikin server database kebanjiran 30 Des. Jadi tiap
+// ada versi baru, tab owner.html yang lagi DITINGGAL (gak kelihatan, atau jendelanya lagi gak dipakai)
+// dimuat ulang sendiri. Tab yang lagi dipakai (kelihatan + aktif) gak disentuh: tetap lewat kartu
+// "Perbarui" seperti biasa, biar isian yang lagi diketik gak hilang. Halaman karyawan gak ikut.
+function tabOwnerDitinggal(c) {
+  let jalur = '';
+  try { jalur = new URL(c.url).pathname; } catch (_) { return false; }
+  if (!/\/owner\.html$/.test(jalur)) return false;
+  return c.visibilityState !== 'visible' || c.focused === false;
+}
+async function muatUlangTabOwnerDitinggal() {
+  if (!self.clients || !self.clients.matchAll) return 0;
+  let n = 0;
+  try {
+    const semua = await self.clients.matchAll({ type: 'window', includeUncontrolled: false });
+    for (const c of semua) {
+      if (!tabOwnerDitinggal(c) || typeof c.navigate !== 'function') continue;
+      try { await c.navigate(c.url); n++; } catch (_) { /* tab udah ditutup / gak bisa dipindah: biarin */ }
+    }
+  } catch (_) { /* jangan sampai gagal muat ulang ngegagalin aktivasi */ }
+  return n;
+}
 
 // Network-first (dengan timeout) untuk app shell: HTML/JS/CSS + navigasi.
 // Ambil versi TERBARU dari server kalau online; fallback ke cache kalau lambat/offline.
