@@ -865,3 +865,6 @@ body.enam-kotak #izinSayaCard:not(.buka),
 body.enam-kotak #laporSayaCard:not(.buka),
 body.enam-kotak #laporSaksiCard:not(.buka){display:none}
 body.enam-kotak #izinSayaCard,body.enam-kotak #laporSayaCard,body.enam-kotak #laporSaksiCard{scroll-margin-top:84px}
+
+/* PR-CL159: koreksi otomatis dua saksi (antrian owner) */
+.lapor-oto{background:var(--gg-warning-bg);color:var(--gg-warning-t);border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px}

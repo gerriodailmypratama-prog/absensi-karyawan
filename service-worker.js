@@ -1,6 +1,6 @@
 // Salinan uji coba di /uji/ punya cache sendiri supaya tidak saling hapus dengan app asli.
 const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) ? 'absensi-uji-' : 'absensi-';
-const CACHE = PREFIX + 'v159';   // PR-CL158 update gak macet lagi di tab Dashboard Owner yang ditinggal
+const CACHE = PREFIX + 'v160';   // PR-CL159 lapor masalah absen: 2 saksi bilang bener = dikoreksi sistem, kabar buat pelapor
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
   './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'
