@@ -8,6 +8,12 @@
 // diisi juga sama mereka secara detail"), "wajib ada saksi", plus "bukti kerja". Saksi jawab bener /
 // gak bener di aplikasinya (kartu "Diminta jadi saksi"); yang ACC tetap owner.
 //
+// PR-CL158 (owner, 31 Des 2026): "saksinya kalau misalnya ada 2 orang ... langsung ACC dan langsung
+// edit aja ... by system", "buat yang nggak ada saksi atau saksinya 1 ... butuh ACC gua", "kalau foto
+// wajib lah tetap", dan pelapor "dapat notif gitu kalau disetujui". Jadi: saksi 0 / 1 / 2 orang; dua
+// saksi yang dua-duanya bilang bener = dikoreksi sistem (database yang mutusin, lihat 0035); owner
+// lihat tiap koreksi otomatis di antriannya; pelapor dapet kartu kabar begitu laporannya diputus.
+//
 // Dipakai dua halaman:
 //   * karyawan.html — kartu "Lapor Masalah Absen" (lapor + status laporan sendiri). Cuma nongol
 //                     kalau owner udah nyalain saklarnya (lapor_info().boleh).
@@ -58,8 +64,10 @@ const MAKS_FOTO = 3;
 
 const warna = (w, isi) => '<span style="color:var(--gg-' + w + '-t)">' + isi + '</span>';
 function statusHtml(r){
-  if (r.status === 'menunggu') return warna('warning', '📨 diterima, nunggu ACC owner');
-  if (r.status === 'disetujui') return warna('success', r.cara === 'manual' ? '✅ disetujui, dibenerin manual' : '✅ disetujui, absennya udah dikoreksi');
+  if (r.status === 'menunggu') return warna('warning', r.saksi && r.saksi2 && !(r.saksi_jawab === 'salah' || r.saksi2_jawab === 'salah') && !(r.saksi_jawab === 'bener' && r.saksi2_jawab === 'bener')
+    ? '📨 diterima, nunggu 2 saksi kamu jawab' : '📨 diterima, nunggu ACC owner');
+  if (r.status === 'disetujui') return warna('success', r.otomatis ? '✅ disetujui sistem (2 saksi bilang bener), absennya udah dikoreksi'
+    : r.cara === 'manual' ? '✅ disetujui, dibenerin manual' : '✅ disetujui, absennya udah dikoreksi');
   if (r.status === 'ditolak') return warna('danger', '❌ ditolak');
   if (r.status === 'dibatalkan') return '<span class="muted">dibatalin</span>';
   return esc(r.status);
@@ -72,12 +80,12 @@ function ringkasJam(r){
   if (r.jenis === 'lembur') return m && j ? 'lembur ' + m + ' sampai ' + j : (j ? 'lembur sampai jam ' + j : '');
   return j ? 'jam ' + j : '';
 }
-function tagSaksi(r){
-  if (!r.saksi) return '';
-  if (r.saksi_jawab === 'bener') return '<span class="lapor-tag ok">✅ saksi bilang bener</span>';
-  if (r.saksi_jawab === 'salah') return '<span class="lapor-tag no">❌ saksi bilang gak bener</span>';
+function tagJawab(j){
+  if (j === 'bener') return '<span class="lapor-tag ok">✅ saksi bilang bener</span>';
+  if (j === 'salah') return '<span class="lapor-tag no">❌ saksi bilang gak bener</span>';
   return '<span class="lapor-tag tunggu">⏳ saksi belum jawab</span>';
 }
+function tagSaksi(r){ return r.saksi ? tagJawab(r.saksi_jawab) : ''; }
 function fotoHtml(r){
   const b = Array.isArray(r.bukti) ? r.bukti : [];
   if (!b.length) return '';
@@ -91,7 +99,9 @@ function isiLaporan(r, nama){
     + (r.kerja ? '<br>Kerjaan lemburnya: ' + esc(r.kerja) : '')
     + (r.catatan ? '<br><i>&ldquo;' + esc(r.catatan) + '&rdquo;</i>' : '');
 }
-const saksiHtml = r => r.saksi ? '<br>Saksi: <b>' + esc(r.saksi) + '</b> ' + tagSaksi(r) : '';
+const saksiHtml = r => (r.saksi ? '<br>Saksi' + (r.saksi2 ? ' 1' : '') + ': <b>' + esc(r.saksi) + '</b> ' + tagJawab(r.saksi_jawab) : '')
+  + (r.saksi2 ? '<br>Saksi 2: <b>' + esc(r.saksi2) + '</b> ' + tagJawab(r.saksi2_jawab) : '')
+  + (!r.saksi && !r.saksi2 && r.status === 'menunggu' ? '<br><span class="muted">Tanpa saksi</span>' : '');
 
 // Foto bukti ada di ember privat: minta link sementara sekali buat semua foto di dalam kotak.
 async function tampilkanBukti(box){
@@ -137,7 +147,7 @@ const urlLokal = b => { try{ return URL.createObjectURL(b); }catch(_){ return ''
 // {id, nama} buat pilihan "Karyawan" (owner), opsi.tim = pilihan saksi, opsi.saya = id karyawan yang ngisi.
 function formHtml(opsi){
   const hari = opsi.hari;
-  const wajib = opsi.owner ? '<span class="muted">kalau ada</span>' : '<span class="lapor-wajib">wajib</span>';
+  const pilihanSaksi = (opsi.tim || []).map(k => '<option value="' + esc(k.id) + '">' + esc(k.nama) + '</option>').join('');
   return '<div class="lapor-form hidden" style="margin-top:8px">'
     + '<div class="lembur-sub">' + esc(opsi.pengantar) + '</div>'
     + (opsi.owner ? '<label class="lapor-f"><b>Karyawan</b> <span class="lapor-wajib">wajib</span><select class="lapor-karyawan"><option value="">Pilih karyawan</option>'
@@ -147,9 +157,11 @@ function formHtml(opsi){
     + Object.entries(JENIS_LAPOR).map(([k, v]) => '<button type="button" class="lapor-jenis" data-jenis="' + k + '">' + esc(v.label) + '</button>').join('')
     + '</div><div class="lapor-kolom"></div>'
     + '<div class="lapor-ket">Jam lewat tengah malam (sebelum 04.00) tetap dihitung hari kerja yang sama.</div>'
-    + '<label class="lapor-f"><b>Saksi</b> ' + wajib + '<select class="lapor-saksi"><option value="">Pilih orang yang lihat sendiri</option>'
-    + (opsi.tim || []).map(k => '<option value="' + esc(k.id) + '">' + esc(k.nama) + '</option>').join('') + '</select></label>'
-    + '<div class="lapor-ket">Orang yang lihat sendiri dan bisa ngebenerin laporan ini. Dia bakal diminta jawab bener atau gak di aplikasinya.</div>'
+    + '<div class="lapor-dua"><label class="lapor-f"><b>Saksi 1</b> <span class="muted">kalau ada</span><select class="lapor-saksi"><option value="">Pilih orang yang lihat sendiri</option>'
+    + pilihanSaksi + '</select></label>'
+    + '<label class="lapor-f"><b>Saksi 2</b> <span class="muted">kalau ada</span><select class="lapor-saksi2"><option value="">Pilih orang kedua</option>'
+    + pilihanSaksi + '</select></label></div>'
+    + '<div class="lapor-ket"><b>2 saksi yang dua-duanya bilang bener = absennya langsung dikoreksi</b>, gak nunggu owner. Tanpa saksi atau cuma 1 saksi = nunggu ACC owner. Saksi diminta jawab bener atau gak di aplikasinya.</div>'
     + '<label class="lapor-f"><b>Bukti kerja</b> ' + (opsi.owner ? '<span class="muted">kalau ada, maksimal 3 foto</span>' : '<span class="lapor-wajib">wajib, 1 sampai 3 foto</span>')
     + '<input type="file" class="lapor-file" accept="image/*" multiple></label>'
     + '<div class="lapor-ket">Screenshot layar absen, foto kerjaan, atau chat kerja di jam itu.</div>'
@@ -212,7 +224,9 @@ function pasangForm(box, opsi){
     const jam = (q('.lapor-jam-jam') || {}).value || null;
     const mulai = (q('.lapor-jam-mulai') || {}).value || null;
     const kerja = q('.lapor-kerja') ? q('.lapor-kerja').value.trim() : '';
-    const saksi = q('.lapor-saksi').value || null;
+    let saksi = q('.lapor-saksi').value || null;
+    let saksi2 = q('.lapor-saksi2').value || null;
+    if (!saksi && saksi2){ saksi = saksi2; saksi2 = null; }
     const catatan = q('.lapor-catatan').value.trim();
     if (selK && !selK.value){ salah('Pilih karyawannya dulu.'); return; }
     if (!tanggal){ salah('Tanggal kerjanya belum diisi.'); return; }
@@ -221,8 +235,8 @@ function pasangForm(box, opsi){
       if (!boleh && !(c[0] === 'jam' ? jam : mulai)){ salah(c[1] + ' belum diisi.'); return; }
     }
     if (j.kerja && !opsi.owner && !kerja){ salah('Kerjaan lemburnya belum diisi.'); return; }
-    if (!opsi.owner && !saksi){ salah('Saksinya belum dipilih.'); return; }
-    if (selK && saksi && saksi === selK.value){ salah('Saksinya harus orang lain, bukan yang dilaporin.'); return; }
+    if (saksi && saksi === saksi2){ salah('Saksi 1 dan Saksi 2 harus orang yang beda.'); return; }
+    if (selK && ((saksi && saksi === selK.value) || (saksi2 && saksi2 === selK.value))){ salah('Saksinya harus orang lain, bukan yang dilaporin.'); return; }
     if (!opsi.owner && !foto.length){ salah('Bukti kerjanya belum ada, minimal 1 foto.'); return; }
     if (j.cerita && !catatan){ salah('Ceritain dulu masalahnya.'); return; }
     salah('');
@@ -241,9 +255,13 @@ function pasangForm(box, opsi){
       const args = { p_tanggal: tanggal, p_jenis: jenis, p_jam: jam, p_catatan: catatan || null,
         p_jam_mulai: mulai, p_kerja: kerja || null, p_saksi: saksi, p_bukti: paths.length ? paths : null };
       if (selK) args.p_karyawan = selK.value;
+      if (saksi2) args.p_saksi2 = saksi2;
       const { error } = await sb.rpc('lapor_ajukan', args);
       if (error) throw error;
-      alert(selK ? 'Laporan masuk ke antrian di bawah.' : 'Laporan terkirim. Saksi kamu diminta ngebenerin, lalu owner yang ACC. Statusnya kelihatan di sini.');
+      alert(selK ? 'Laporan masuk ke antrian di bawah.'
+        : saksi2 ? 'Laporan terkirim. Begitu dua saksi kamu bilang bener, absennya langsung dikoreksi. Kalau ada yang janggal, owner yang ACC. Statusnya kelihatan di sini.'
+        : saksi ? 'Laporan terkirim. Saksinya cuma 1, jadi nunggu ACC owner. Statusnya kelihatan di sini.'
+        : 'Laporan terkirim. Tanpa saksi, jadi nunggu ACC owner. Statusnya kelihatan di sini.');
     }catch(e){ salah('Gagal kirim laporan: ' + pesanError(e)); b.disabled = false; b.textContent = teksAsli; return; }
     opsi.sesudah();
   };
@@ -263,12 +281,13 @@ export async function renderLaporSaya(box){
     rows = r2.data || [];
   }catch(e){ console.warn('lapor masalah:', e); box.classList.add('hidden'); kabari(box, { gagal: true }); return; }
   kabari(box, { boleh: true, rows });
+  gambarKabar(rows, () => renderLaporSaya(box));
   // Lagi ngisi form: jangan ditimpa refresh otomatis.
   if (box.querySelector('.lapor-form:not(.hidden)')) return;
   box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
     + '<div class="lembur-head" style="margin:0">🛠 Lapor Masalah Absen</div>'
     + '<button class="btn btn-sm btn-ghost lapor-buka" style="margin-top:0">Lapor</button></div>'
-    + formHtml({ hari: info.hari, tim: info.tim || [], pengantar: 'Lupa tap, salah jam, atau lembur belum kecatat? Isi form ini. Absennya baru dikoreksi sesudah di-ACC owner.' })
+    + formHtml({ hari: info.hari, tim: info.tim || [], pengantar: 'Lupa tap, salah jam, atau lembur belum kecatat? Isi form ini, sertain foto buktinya.' })
     + rows.map(r => '<div class="lembur-row" style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">'
         + '<div class="lembur-info">' + isiLaporan(r) + saksiHtml(r) + fotoHtml(r)
         + '<br>' + statusHtml(r)
@@ -293,6 +312,32 @@ export async function renderLaporSaya(box){
   tampilkanBukti(box);
 }
 
+// ------------------------------------------------------------- kabar putusan buat pelapor (PR-CL158)
+// Owner: pelapor "dapat notif gitu kalau disetujui". Kartu ini nongol di atas begitu ada laporan yang
+// udah diputus (disetujui sistem / owner, atau ditolak) dan belum dibaca. "Oke" = ditandai udah dibaca.
+function gambarKabar(rows, ulang){
+  const box = document.getElementById('laporKabarCard');
+  if (!box) return;
+  const baru = (rows || []).filter(r => (r.status === 'disetujui' || r.status === 'ditolak') && !r.dilihat_at);
+  if (!baru.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="lembur-head" style="margin:0">🔔 Kabar laporan absen kamu</div>'
+    + baru.map(r => '<div class="lembur-row"><div class="lembur-info"><b>' + esc(tgl(r.tanggal)) + '</b> &middot; ' + esc(labelJenis(r.jenis))
+        + '<br>' + statusHtml(r)
+        + (r.status === 'disetujui' && r.ringkas ? '<br>' + esc(r.ringkas) : '')
+        + (r.catatan_putus && !r.otomatis ? '<br>Catatan owner: ' + esc(r.catatan_putus) : '') + '</div></div>').join('')
+    + '<div class="lembur-aksi" style="margin-top:8px"><button class="btn btn-sm btn-primary lapor-kabar-ok">Oke, udah baca</button></div>';
+  box.classList.remove('hidden');
+  box.querySelector('.lapor-kabar-ok').onclick = async (ev) => {
+    ev.currentTarget.disabled = true;
+    try{
+      const { error } = await sb.rpc('lapor_saya_lihat');
+      if (error) throw error;
+      box.classList.add('hidden'); box.innerHTML = '';
+    }catch(e){ alert('Gagal: ' + pesanError(e)); }
+    ulang();
+  };
+}
+
 // ------------------------------------------------------------- kartu saksi
 // Nongol di aplikasi orang yang ditunjuk jadi saksi. Dia cuma jawab bener / gak bener; absennya gak dia ubah.
 export async function renderSaksiLapor(box){
@@ -306,7 +351,7 @@ export async function renderSaksiLapor(box){
   kabari(box, { rows });
   if (!rows.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   box.innerHTML = '<div class="lembur-head" style="margin:0">🙋 Diminta jadi saksi: <b>' + rows.filter(r => !r.saksi_jawab).length + '</b> belum dijawab</div>'
-    + '<div class="lembur-sub" style="margin-top:4px">Temen kamu ngeralat absennya dan nunjuk kamu jadi saksi. Jawab sesuai yang kamu lihat sendiri. Yang ACC tetap owner.</div>'
+    + '<div class="lembur-sub" style="margin-top:4px">Temen kamu ngeralat absennya dan nunjuk kamu jadi saksi. Jawab sesuai yang kamu lihat sendiri. Kalau dua saksinya bilang bener, absennya langsung dikoreksi.</div>'
     + rows.map(r => '<div class="lembur-row" style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">'
         + '<div class="lembur-info">' + isiLaporan(r, r.karyawan) + fotoHtml(r)
         + '<br>' + (r.saksi_jawab ? 'Jawaban kamu: ' + tagSaksi({ saksi: '-', saksi_jawab: r.saksi_jawab }) : 'Kamu lihat sendiri dan ini bener?') + '</div>'
@@ -319,8 +364,9 @@ export async function renderSaksiLapor(box){
       if (b.dataset.jawab === 'salah' && !confirm('Jawab GAK BENER buat laporan ' + r.karyawan + ', ' + tgl(r.tanggal) + '?')) return;
       b.disabled = true;
       try{
-        const { error } = await sb.rpc('lapor_saksi_jawab', { p_id: r.id, p_jawab: b.dataset.jawab });
+        const { data, error } = await sb.rpc('lapor_saksi_jawab', { p_id: r.id, p_jawab: b.dataset.jawab });
         if (error) throw error;
+        if (data === 'otomatis') alert('Makasih. Dua saksi udah bilang bener, jadi absen ' + r.karyawan + ' langsung dikoreksi.');
       }catch(e){ alert('Gagal: ' + pesanError(e)); }
       renderSaksiLapor(box);
     };
@@ -340,7 +386,8 @@ function hariHtml(u){
 function usulanHtml(u){
   if (!u) return '';
   const ingat = (u.peringatan || []).map(p => '<br>' + warna('warning', '⚠ ' + esc(p))).join('');
-  if (u.bisa) return '<br>Usulan koreksi: <b>' + esc(u.ringkas) + '</b>' + ingat;
+  if (u.bisa) return '<br>Usulan koreksi: <b>' + esc(u.ringkas) + '</b>' + ingat
+    + (u.tahan_otomatis ? '<br><span class="muted">Gak dikoreksi otomatis walau 2 saksi bilang bener, karena ada yang janggal di atas.</span>' : '');
   return '<br>' + warna('warning', 'Gak ada koreksi otomatis: ' + esc(u.alasan || '-')) + ingat;
 }
 
@@ -359,6 +406,7 @@ export async function renderAntrianLapor(box, opsi = {}){
   // Lagi ngisi form: jangan ditimpa refresh otomatis Beranda (tiap 60 detik).
   if (!opsi.paksa && box.querySelector('.lapor-form:not(.hidden)')) return;
   const nunggu = rows.filter(r => r.status === 'menunggu');
+  const otoBaru = rows.filter(r => r.otomatis && !r.dilihat_owner_at);
   for (const id of [...jamGanti.keys()]) if (!nunggu.some(r => r.id === id)) jamGanti.delete(id);
 
   box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
@@ -367,7 +415,10 @@ export async function renderAntrianLapor(box, opsi = {}){
     + '<div class="lembur-sub" style="margin-top:4px">Tombol lapor di aplikasi tim: '
     + (info.dibuka ? warna('success', '<b>NYALA</b>') + ', semua karyawan bisa lapor. ' : '<b>MATI</b>, tim belum lihat apa-apa. ')
     + '<a href="#" class="lapor-saklar" style="color:var(--gg-primary)">' + (info.dibuka ? 'Matiin' : 'Nyalain buat tim') + '</a></div>'
-    + formHtml({ hari: info.hari, owner: true, karyawan: info.karyawan || [], tim: info.karyawan || [], pengantar: 'Isi atas nama karyawan: buat nyoba dulu, atau buat laporan yang masuknya lewat WhatsApp. Masuk ke antrian di bawah, gak ada yang berubah sebelum lu ACC.' })
+    + '<div class="lembur-sub" style="margin-top:4px">Laporan dengan 2 saksi yang dua-duanya bilang bener langsung dikoreksi sistem dan kecatat di bawah. Sisanya nunggu ACC lu.</div>'
+    + (otoBaru.length ? '<div class="lapor-oto">⚡ <b>' + otoBaru.length + '</b> koreksi otomatis belum lu lihat (ditandain BARU di bawah). '
+        + '<a href="#" class="lapor-lihat" style="color:var(--gg-primary)">Udah gua lihat</a></div>' : '')
+    + formHtml({ hari: info.hari, owner: true, karyawan: info.karyawan || [], tim: info.karyawan || [], pengantar: 'Isi atas nama karyawan: buat nyoba dulu, atau buat laporan yang masuknya lewat WhatsApp. Masuk ke antrian di bawah. Yang lu isi tanpa foto bukti gak pernah dikoreksi otomatis, jadi tetap nunggu ACC lu.' })
     + (rows.length ? '' : '<div class="lembur-sub" style="margin-top:6px">Belum ada laporan.</div>')
     + rows.map(r => {
         const ganti = jamGanti.get(r.id);
@@ -386,7 +437,8 @@ export async function renderAntrianLapor(box, opsi = {}){
             + '<button class="btn btn-sm btn-ghost lapor-manual" data-id="' + esc(r.id) + '">Tandai beres</button>'
             + '<button class="btn btn-sm btn-ghost lapor-tolak" data-id="' + esc(r.id) + '">Tolak</button></div>';
         } else {
-          h += '<br>' + statusHtml(r) + (r.penyetuju ? ' oleh <b>' + esc(r.penyetuju) + '</b>' : '')
+          h += '<br>' + (r.otomatis && !r.dilihat_owner_at ? '<span class="lapor-tag tunggu">BARU</span> ' : '')
+            + statusHtml(r) + (r.penyetuju && !r.otomatis ? ' oleh <b>' + esc(r.penyetuju) + '</b>' : '')
             + (r.status === 'disetujui' && r.ringkas ? '<br>' + esc(r.ringkas) : '')
             + (r.catatan_putus ? '<br>Catatan: ' + esc(r.catatan_putus) : '') + '</div>';
         }
@@ -402,10 +454,19 @@ export async function renderAntrianLapor(box, opsi = {}){
     ev.preventDefault();
     const buka = !info.dibuka;
     if (!confirm(buka
-      ? 'Nyalain tombol Lapor Masalah Absen buat semua karyawan?\n\nKartunya langsung nongol di aplikasi mereka dan mereka bisa lapor. Koreksi tetap nunggu ACC lu.'
+      ? 'Nyalain tombol Lapor Masalah Absen buat semua karyawan?\n\nKotaknya langsung nongol di aplikasi mereka dan mereka bisa lapor. Laporan dengan 2 saksi yang bilang bener langsung dikoreksi sistem, sisanya nunggu ACC lu.'
       : 'Matiin tombol Lapor Masalah Absen buat tim?\n\nKartunya hilang dari aplikasi mereka. Laporan yang udah masuk tetap ada di sini.')) return;
     try{
       const { error } = await sb.rpc('lapor_buka_tim', { p_buka: buka });
+      if (error) throw error;
+    }catch(e){ alert('Gagal: ' + pesanError(e)); }
+    ulang();
+  };
+  const lihat = box.querySelector('.lapor-lihat');
+  if (lihat) lihat.onclick = async (ev) => {
+    ev.preventDefault();
+    try{
+      const { error } = await sb.rpc('lapor_owner_lihat');
       if (error) throw error;
     }catch(e){ alert('Gagal: ' + pesanError(e)); }
     ulang();
