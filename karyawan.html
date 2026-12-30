@@ -144,6 +144,32 @@
         <span class="tile-label">Selesai Lembur</span>
         <span class="tile-status" id="sOtOut">-</span>
       </button>
+
+      <!-- PR-CL157: kotak Izin + Lapor Masalah. Nongol barengan begitu owner nyalain Lapor Masalah buat tim;
+           rinciannya (kartu di bawah) baru kebuka pas kotaknya dipencet. -->
+      <button id="btnTileIzin" type="button" class="action-tile tile-izin hidden" aria-controls="izinSayaCard" aria-expanded="false">
+        <span class="tile-icon">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="11" y="15" width="42" height="38" rx="6"/>
+            <path d="M11 26 L53 26 M22 9 L22 19 M42 9 L42 19"/>
+            <path d="M24 39 L30 45 L41 33"/>
+          </svg>
+        </span>
+        <span class="tile-label">Izin</span>
+        <span class="tile-status" id="sTileIzin">-</span>
+      </button>
+
+      <button id="btnTileLapor" type="button" class="action-tile tile-lapor hidden" aria-controls="laporSayaCard" aria-expanded="false">
+        <span class="tile-icon">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 13 L16 13 C13 13 11 15 11 18 L11 50 C11 53 13 55 16 55 L48 55 C51 55 53 53 53 50 L53 18 C53 15 51 13 48 13 L42 13"/>
+            <rect x="22" y="8" width="20" height="10" rx="3"/>
+            <path d="M32 27 L32 39 M32 46 L32 46.5"/>
+          </svg>
+        </span>
+        <span class="tile-label">Lapor Masalah</span>
+        <span class="tile-status" id="sTileLapor">-</span>
+      </button>
     </div>
 
   <div id="adminKodeCard" class="card center hidden">
@@ -168,10 +194,10 @@
   <!-- PR-CL147: pengajuan izin (semua) + antrian ACC izin (Lead / SPV) -->
   <div id="izinSayaCard" class="card lembur-box hidden"></div>
   <div id="izinAccCard" class="card lembur-box hidden"></div>
-  <!-- PR-CL153: lapor masalah absen (nongol kalau owner udah nyalain buat tim) -->
-  <div id="laporSayaCard" class="card lembur-box hidden"></div>
   <!-- PR-CL153: diminta jadi saksi laporan temen (nongol kalau ada yang nunjuk) -->
   <div id="laporSaksiCard" class="card lembur-box hidden"></div>
+  <!-- PR-CL153: lapor masalah absen (nongol kalau owner udah nyalain buat tim) -->
+  <div id="laporSayaCard" class="card lembur-box hidden"></div>
 
   <div id="ultahTemanCard" class="card hidden" style="border-left:3px solid #f97316">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">

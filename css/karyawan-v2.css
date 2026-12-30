@@ -120,6 +120,20 @@ body.app-v2{
 .app-v2 .action-tile.tile-ot .tile-icon,.app-v2 .action-tile.tile-ot-out .tile-icon{background:var(--v2-ot-soft)}
 .app-v2 .action-tile.tile-ot::after,.app-v2 .action-tile.tile-ot-out::after{background:radial-gradient(160px 90px at 100% 0%,rgba(167,139,250,.15),transparent 70%)}
 .app-v2 .action-tile.tile-ot:hover,.app-v2 .action-tile.tile-ot-out:hover{border-color:rgba(167,139,250,.5)}
+/* PR-CL157: kotak Izin + Lapor Masalah */
+.app-v2 .action-tile.tile-izin{color:#38bdf8}
+.app-v2 .action-tile.tile-izin .tile-icon{background:rgba(56,189,248,.15)}
+.app-v2 .action-tile.tile-izin::after{background:radial-gradient(160px 90px at 100% 0%,rgba(56,189,248,.14),transparent 70%)}
+.app-v2 .action-tile.tile-izin:hover{border-color:rgba(56,189,248,.5)}
+.app-v2 .action-tile.tile-lapor{color:#f472b6}
+.app-v2 .action-tile.tile-lapor .tile-icon{background:rgba(244,114,182,.15)}
+.app-v2 .action-tile.tile-lapor::after{background:radial-gradient(160px 90px at 100% 0%,rgba(244,114,182,.14),transparent 70%)}
+.app-v2 .action-tile.tile-lapor:hover{border-color:rgba(244,114,182,.5)}
+.app-v2 .action-tile.tile-lebar{min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}
+.app-v2 .action-tile.tile-lebar .tile-status{margin-left:auto}
+@keyframes ggKotakPerlu{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.0)}50%{box-shadow:0 0 0 5px rgba(245,158,11,.16)}}
+.app-v2 .action-tile.tile-perlu{animation:ggKotakPerlu 2.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.app-v2 .action-tile.tile-perlu{animation:none}}
 
 /* Tombol Istirahat: JS memasang tile-break (siap istirahat) / tile-afterbreak (lagi istirahat).
    style.css memberi warna solid !important — ditimpa di sini dengan selector lebih spesifik. */
@@ -159,7 +173,7 @@ body.app-v2 .action-tile.tile-afterbreak .tile-status{background:rgba(245,158,11
 .app-v2 .qm-ico{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(249,115,22,.12);color:var(--gg-primary-2)}
 .app-v2 .qm-ico svg{width:20px;height:20px}
 .app-v2 .qm-lbl{font-size:12px;font-weight:600}
-.app-v2 .qm-danger .qm-ico{background:rgba(244,63,94,.12);color:#fb7185}
+.app-v2 .qm-danger .qm-ico{background:rgba(244,63,94,.12);color:#f472b6}
 
 /* ---------- modal jadi "sheet" dari bawah di HP ---------- */
 .app-v2 .modal-box,.app-v2 .modal-content{border-radius:24px;background:#121214;border:1px solid var(--v2-line-2)}

@@ -18,6 +18,8 @@
 // ============================================================================
 import { sb } from './supabase-config.js';
 
+// PR-CL157: tiap kartu selesai digambar, kabarin ringkasannya (dipakai kotak Lapor Masalah di js/enam-kotak.js).
+const kabari = (box, detail) => { try{ box.dispatchEvent(new CustomEvent('gg-ringkas', { detail })); }catch(_){} };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const tgl = d => new Date(String(d).slice(0, 10) + 'T12:00:00+07:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
 const tambahHari = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -255,11 +257,12 @@ export async function renderLaporSaya(box){
     const r1 = await baca('lapor_info');
     if (r1.error) throw r1.error;
     info = r1.data || {};
-    if (!info.boleh){ box.classList.add('hidden'); box.innerHTML = ''; return; }   // saklar tim masih mati
+    if (!info.boleh){ box.classList.add('hidden'); box.innerHTML = ''; kabari(box, { boleh: false }); return; }   // saklar tim masih mati
     const r2 = await baca('lapor_saya');
     if (r2.error) throw r2.error;
     rows = r2.data || [];
-  }catch(e){ console.warn('lapor masalah:', e); box.classList.add('hidden'); return; }
+  }catch(e){ console.warn('lapor masalah:', e); box.classList.add('hidden'); kabari(box, { gagal: true }); return; }
+  kabari(box, { boleh: true, rows });
   // Lagi ngisi form: jangan ditimpa refresh otomatis.
   if (box.querySelector('.lapor-form:not(.hidden)')) return;
   box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
@@ -300,6 +303,7 @@ export async function renderSaksiLapor(box){
     if (r.error) throw r.error;
     rows = r.data || [];
   }catch(e){ console.warn('saksi lapor masalah:', e); box.classList.add('hidden'); return; }
+  kabari(box, { rows });
   if (!rows.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   box.innerHTML = '<div class="lembur-head" style="margin:0">🙋 Diminta jadi saksi: <b>' + rows.filter(r => !r.saksi_jawab).length + '</b> belum dijawab</div>'
     + '<div class="lembur-sub" style="margin-top:4px">Temen kamu ngeralat absennya dan nunjuk kamu jadi saksi. Jawab sesuai yang kamu lihat sendiri. Yang ACC tetap owner.</div>'

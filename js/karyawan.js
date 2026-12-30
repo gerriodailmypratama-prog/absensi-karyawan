@@ -29,6 +29,7 @@ import { infoLemburSaya, renderLemburSaya, lemburIzinSaya, mintaLembur, renderLe
 import { renderIstirahatBareng, barengSaya, jamBareng, tawaranBarengTL, mulaiBarengSesiSaya } from './istirahat-bareng.js';   // PR-CL141 / PR-CL142
 import { renderIzinSaya, renderAntrianIzin } from './izin.js';   // PR-CL147
 import { renderLaporSaya, renderSaksiLapor } from './lapor.js';   // PR-CL153
+import { pasangEnamKotak, rapikanKotak } from './enam-kotak.js';   // PR-CL157
 
 const $ = id => document.getElementById(id);
 const TIPE = {
@@ -1004,6 +1005,9 @@ async function mulaiHalaman(session){
   try{ showLengkapiProfilNotice(); }catch(e){}
   try{ showSlipCard(); }catch(e){}
   try{ await muatLemburAcc(); }catch(e){ console.warn('lembur acc:', e); }
+  // PR-CL157: kotak Izin + Lapor Masalah (dipasang dulu biar kabar dari kartunya gak kelewat).
+  pasangEnamKotak({ grid: document.querySelector('.action-grid'), tIzin: $('btnTileIzin'), tLapor: $('btnTileLapor'),
+    kIzin: $('izinSayaCard'), kLapor: $('laporSayaCard'), kSaksi: $('laporSaksiCard') });
   // PR-CL147: kartu Izin Kamu — sekali pas buka (gak ikut refresh 30 detik biar form yang lagi diisi gak ketutup).
   renderIzinSaya($('izinSayaCard')).catch(e => console.warn('izin saya:', e));
   // PR-CL153: kartu Lapor Masalah Absen — sekali pas buka, alasan sama dengan kartu izin.
@@ -2210,6 +2214,7 @@ function terapkanModePA(){
   document.body.classList.toggle('mode-pa', modePA);
   if (!modePA) return;
   ['btnBreakToggle', 'btnOtOut'].forEach(function(id){ const b = $(id); if (b) b.style.display = 'none'; });
+  rapikanKotak(document.querySelector('.action-grid'));   // PR-CL157
   const lIn = document.querySelector('#btnClockIn .tile-label'); if (lIn) lIn.textContent = 'Mulai Kerja';
   const lOut = document.querySelector('#btnClockOut .tile-label'); if (lOut) lOut.textContent = 'Selesai Kerja';
   TIPE.clock_in = 'Mulai Kerja';
