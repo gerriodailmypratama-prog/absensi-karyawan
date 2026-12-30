@@ -33,7 +33,7 @@ export { kodeClockout, KODE_SLOT_MS, LIBUR_HARI, LIBUR_MAX };
 
 // Klien yang dipakai. Bawaannya klien browser (sesi owner); uji otomatis bisa menggantinya.
 let sb = sbBawaan;
-export function pasangKlien(klien) { sb = klien; _idSaya = undefined; }
+export function pasangKlien(klien) { sb = klien; _idSaya = undefined; _bahanKaryawan = null; }
 
 // PR-CL132: tukar libur aktif yang menyentuh rentang tanggal (YYYY-MM-DD WIB), lewat RPC.
 export async function liburTukarDaftar(dari, sampai) {
@@ -134,11 +134,31 @@ const PETA_KOLOM_KARYAWAN = {
   paMulai: 'pa_mulai', paTarifHarian: 'pa_tarif_harian'   // PR-CL124: mode Personal Assistant
 };
 
-async function bacaKaryawan(id) {
-  let q = sb.from('karyawan').select('*');
-  if (id) q = q.eq('id', id);
+// PR-CL154: bahan mentah karyawan (6 bacaan + link foto) dibaca SEKALI lalu dipakai bareng.
+// Dulu tiap getDoc/getDocs karyawan & profil narik ulang semuanya; Beranda owner manggil itu
+// ±24x tiap segar (sekali per orang yang hadir) = ±200 request sekaligus, terus-terusan selama
+// tab kebuka. 30 Des 2026 itu ikut ngejatuhin server database.
+// Aturan pakai ulang: bacaan yang lagi jalan ditumpangi, hasilnya dipakai ulang BAHAN_KARYAWAN_MS.
+// Tiap tulisan lewat shim ini langsung ngebuang simpanan, jadi sehabis nyimpan selalu baca segar.
+const BAHAN_KARYAWAN_MS = 8000;
+let _bahanKaryawan = null;   // { janji, jam, klien }
+export function lupakanBahanKaryawan() { _bahanKaryawan = null; }
+
+function bahanKaryawan() {
+  const kini = Date.now();
+  if (_bahanKaryawan && _bahanKaryawan.klien === sb && (kini - _bahanKaryawan.jam) < BAHAN_KARYAWAN_MS) return _bahanKaryawan.janji;
+  const entri = { janji: null, jam: kini, klien: sb };
+  entri.janji = muatBahanKaryawan().catch(e => {
+    if (_bahanKaryawan === entri) _bahanKaryawan = null;   // gagal jangan disimpan
+    throw e;
+  });
+  _bahanKaryawan = entri;
+  return entri.janji;
+}
+
+async function muatBahanKaryawan() {
   const [kar, pay, peny, kas, lib, bel] = await Promise.all([
-    q,
+    sb.from('karyawan').select('*').then(r => r),
     sb.from('payroll_status').select('karyawan_id, periode, status, slip, dibayar_at').then(r => r),
     sb.from('penyesuaian_gaji').select('karyawan_id, periode, jenis, jumlah').then(r => r),
     sb.from('kasbon_request').select('*').order('created_at', { ascending: false }).then(r => r),
@@ -160,6 +180,14 @@ async function bacaKaryawan(id) {
     && !(k.ekstra && (k.ekstra.dihapus_owner_at || k.ekstra.yatim_firebase)));
   const fotoUrl = await tandatangani(EMBER_PROFIL, baris.map(k => k.foto_url));
   const ktpUrl = await tandatangani(EMBER_KTP, baris.map(k => k.ktp_url));
+  return { baris, pay, peny, kas, lib, belanja, fotoUrl, ktpUrl };
+}
+
+// Objek hasilnya dibentuk BARU tiap panggilan (bahannya saja yang dipakai bareng), jadi
+// pemanggil yang mengubah hasilnya tidak mengotori pemanggil lain.
+async function bacaKaryawan(id) {
+  const { baris: semua, pay, peny, kas, lib, belanja, fotoUrl, ktpUrl } = await bahanKaryawan();
+  const baris = id ? semua.filter(k => k.id === id) : semua;
   const per = (rows, kid) => (rows || []).filter(r => r.karyawan_id === kid);
 
   return baris.map(k => {
@@ -249,6 +277,13 @@ async function bacaKaryawan(id) {
 const pendingAkun = new Map();   // id karyawan baru -> user_id akun login yang baru dibuat
 
 async function tulisKaryawan(id, patch, gabung) {
+  // PR-CL154: buang simpanan bacaan sebelum DAN sesudah nulis (juga kalau nulisnya gagal di tengah).
+  lupakanBahanKaryawan();
+  try { return await tulisKaryawanInti(id, patch, gabung); }
+  finally { lupakanBahanKaryawan(); }
+}
+
+async function tulisKaryawanInti(id, patch, gabung) {
   const baris = {};
   const ekstra = {};
   for (const [f, v] of Object.entries(patch)) {
@@ -538,6 +573,7 @@ export async function deleteDoc(ref) {
       nonaktif: true, user_id: null,
       ekstra: Object.assign({}, (lama && lama.ekstra) || {}, { dihapus_owner_at: new Date().toISOString() })
     }).eq('id', ref.id);
+    lupakanBahanKaryawan();
     if (error) throw error;
     return;
   }
@@ -546,15 +582,23 @@ export async function deleteDoc(ref) {
 }
 
 // Realtime versi sederhana: dibaca ulang tiap 20 detik (papan Beranda).
+// PR-CL154: tab yang lagi tidak kelihatan (pindah tab / jendela diperkecil) BERHENTI baca ulang;
+// begitu kelihatan lagi langsung baca sekali. Tab yang ketinggalan kebuka tidak lagi nembak server.
 export function onSnapshot(q, onNext, onError) {
   let mati = false;
+  let tertunda = false;
+  const adaLayar = typeof document !== 'undefined';
   const jalan = async () => {
     if (mati) return;
+    if (adaLayar && document.hidden) { tertunda = true; return; }
+    tertunda = false;
     try { onNext(await getDocs(q)); } catch (e) { if (onError) onError(e); }
   };
   jalan();
   const t = setInterval(jalan, 20000);
-  return () => { mati = true; clearInterval(t); };
+  const saatKelihatan = () => { if (!document.hidden && tertunda) jalan(); };
+  if (adaLayar) document.addEventListener('visibilitychange', saatKelihatan);
+  return () => { mati = true; clearInterval(t); if (adaLayar) document.removeEventListener('visibilitychange', saatKelihatan); };
 }
 
 // ==================================================================== AUTH
