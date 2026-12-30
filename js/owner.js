@@ -150,6 +150,7 @@ import { sb as sbAbsen } from './supabase-config.js';
 import { renderLemburHariIni } from './lembur-acc.js';   // PR-CL127 / PR-CL128
 import { renderAntrianIzin } from './izin.js';   // PR-CL147
 import { renderAntrianLapor } from './lapor.js';   // PR-CL153
+import { bukaBelanjaRinci } from './belanja-rinci.js';   // PR-CL156
 import { renderIstirahatBareng, renderBarengPantau } from './istirahat-bareng.js';   // PR-CL141
 
 const $ = id => document.getElementById(id);
@@ -3367,15 +3368,38 @@ function __prBelanjaTag(r){
   if (!r || !(r.potBelanja > 0)) return '';
   const n = (r.belanjaNota || []).length;
   const tip = (r.belanjaNota || []).map(function(x){ return (x.tanggal ? x.tanggal + ' ' : '') + (x.barang || x.code || '') + (x.jumlah ? ' — ' + prFormatRp(x.jumlah) : ''); }).join('\n');
-  return '<br><small style="color:#fca5a5;white-space:nowrap" title="' + __prEsc('Belanja staff potong gaji (dari WMS):\n' + tip) + '">🛍 belanja ' + prFormatRp(r.potBelanja) + (n ? ' · ' + n + ' nota' : '') + '</small>';
+  // PR-CL156: baris ini sekarang TOMBOL — diklik kebuka rincian tiap nota (tanggal, barang, nominal).
+  return '<br><button type="button" class="btn-link pr-bl-buka" data-uid="' + __prEsc(r.uid) + '" style="color:#fca5a5;white-space:nowrap;opacity:1;text-decoration:underline dotted;text-underline-offset:3px;padding:2px 0" title="' + __prEsc('Klik buat lihat rincian nota.\nBelanja staff potong gaji (dari WMS):\n' + tip) + '">🛍 belanja ' + prFormatRp(r.potBelanja) + (n ? ' · ' + n + ' nota' : '') + ' ›</button>';
 }
+// PR-CL156: buka rincian nota belanja satu karyawan di gajian yang lagi ditampilin (lunas maupun belum).
+// Cuma nampilin; rincian per barang dibaca dari server (absensi.belanja_nota_rinci), tanpa harga modal.
+function bukaRincianBelanja(uid){
+  if (!__payrollData) return;
+  const r = __payrollData.rows.find(function(x){ return x.uid === uid; });
+  if (!r || !(r.potBelanja > 0)) return;
+  bukaBelanjaRinci({
+    nama: r.nama, labelGaji: __payrollData.label,
+    lunas: window.__payStatus && window.__payStatus[uid] === 'paid',
+    total: r.potBelanja, nota: r.belanjaNota || [],
+    ambilRinci: async function(kode){
+      const res = await sbAbsen.rpc('belanja_nota_rinci', { p_codes: kode });
+      if (res.error) throw res.error;
+      return res.data;
+    }
+  });
+}
+document.addEventListener('click', function(e){
+  const b = e.target && e.target.closest && e.target.closest('.pr-bl-buka');
+  if (b){ e.preventDefault(); bukaRincianBelanja(b.dataset.uid); }
+});
 function __prBelanjaRinci(r){
   if (!r || !(r.potBelanja > 0)) return '';
   const baris = (r.belanjaNota || []).filter(function(x){ return x.jumlah; }).map(function(x){
     return '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + __prEsc(__prTglPendek(x.tanggal) + (x.barang || x.code)) + '</span><span style="white-space:nowrap">' + prFormatRp(x.jumlah) + '</span></div>';
   }).join('');
   if (!baris) return '';
-  return '<div class="muted small" style="text-align:left;margin-top:8px;padding:8px 10px;border:1px solid #2a2a2a;border-radius:8px"><div style="color:#fca5a5;margin-bottom:4px">🛍 Belanja dipotong gaji ini</div>' + baris + '</div>';
+  return '<div class="muted small" style="text-align:left;margin-top:8px;padding:8px 10px;border:1px solid #2a2a2a;border-radius:8px"><div style="color:#fca5a5;margin-bottom:4px">🛍 Belanja dipotong gaji ini</div>' + baris
+    + '<button type="button" class="btn-link pr-bl-buka" data-uid="' + __prEsc(r.uid) + '" style="color:#fca5a5;padding:6px 0 0;font-size:12px">Lihat rincian nota ›</button></div>';
 }
 
 // Potongan/kasbon: tampil sebagai TEKS (font sama dgn tabel); klik "Edit" baru muncul input + Simpan/Batal,
