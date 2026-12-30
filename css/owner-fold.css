@@ -25,6 +25,7 @@
   .owner-v2 #page-beranda > .pres-grid{order:3}
   .owner-v2 #page-beranda > #paFloating{order:4;margin-top:0 !important;margin-bottom:16px}
   .owner-v2 #page-beranda > #izinAccBox{order:5}
+  .owner-v2 #page-beranda > #laporAccBox{order:5}   /* PR-CL153: ikut kelompok "nunggu keputusan" */
   .owner-v2 #page-beranda > #lemburAccBox{order:6}
   .owner-v2 #page-beranda > #kasbonBox{order:7}
   .owner-v2 #page-beranda > #barengBox{order:8}
@@ -193,18 +194,19 @@
 
   /* Beranda 2 kolom: kiri = siapa lagi kerja, kanan = yang nunggu keputusan lu */
   .owner-v2 #page-beranda .pres-list{grid-template-columns:1fr}
-  .owner-v2 #page-beranda.active{grid-template-rows:repeat(10,auto) minmax(0,1fr)}
+  .owner-v2 #page-beranda.active{grid-template-rows:repeat(11,auto) minmax(0,1fr)}
   .owner-v2 #page-beranda > #berandaTitle{grid-row:1}
   .owner-v2 #page-beranda > #berandaDate{grid-row:2}
   .owner-v2 #page-beranda > #hadirFloating{grid-row:3}
-  .owner-v2 #page-beranda > .pres-grid{grid-column:1 / 8;grid-row:4 / 12}
+  .owner-v2 #page-beranda > .pres-grid{grid-column:1 / 8;grid-row:4 / 13}
   .owner-v2 #page-beranda > #izinAccBox{grid-column:8 / -1;grid-row:4}
-  .owner-v2 #page-beranda > #lemburAccBox{grid-column:8 / -1;grid-row:5}
-  .owner-v2 #page-beranda > #kasbonBox{grid-column:8 / -1;grid-row:6}
-  .owner-v2 #page-beranda > #barengBox{grid-column:8 / -1;grid-row:7}
-  .owner-v2 #page-beranda > #barengPantauBox{grid-column:8 / -1;grid-row:8}
-  .owner-v2 #page-beranda > #ultahBox{grid-column:8 / -1;grid-row:9}
-  .owner-v2 #page-beranda > #paFloating{grid-column:8 / -1;grid-row:10}
-  .owner-v2 #page-beranda > .stats{grid-row:12}
-  .owner-v2 #page-beranda > .grid-2-chart{grid-row:13}
+  .owner-v2 #page-beranda > #laporAccBox{grid-column:8 / -1;grid-row:5}   /* PR-CL153 */
+  .owner-v2 #page-beranda > #lemburAccBox{grid-column:8 / -1;grid-row:6}
+  .owner-v2 #page-beranda > #kasbonBox{grid-column:8 / -1;grid-row:7}
+  .owner-v2 #page-beranda > #barengBox{grid-column:8 / -1;grid-row:8}
+  .owner-v2 #page-beranda > #barengPantauBox{grid-column:8 / -1;grid-row:9}
+  .owner-v2 #page-beranda > #ultahBox{grid-column:8 / -1;grid-row:10}
+  .owner-v2 #page-beranda > #paFloating{grid-column:8 / -1;grid-row:11}
+  .owner-v2 #page-beranda > .stats{grid-row:13}
+  .owner-v2 #page-beranda > .grid-2-chart{grid-row:14}
 }

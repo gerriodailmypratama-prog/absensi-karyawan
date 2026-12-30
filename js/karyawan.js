@@ -28,6 +28,7 @@ import {
 import { infoLemburSaya, renderLemburSaya, lemburIzinSaya, mintaLembur, renderLemburKamu, renderLemburHariIni } from './lembur-acc.js';
 import { renderIstirahatBareng, barengSaya, jamBareng, tawaranBarengTL, mulaiBarengSesiSaya } from './istirahat-bareng.js';   // PR-CL141 / PR-CL142
 import { renderIzinSaya, renderAntrianIzin } from './izin.js';   // PR-CL147
+import { renderLaporSaya, renderSaksiLapor } from './lapor.js';   // PR-CL153
 
 const $ = id => document.getElementById(id);
 const TIPE = {
@@ -1005,6 +1006,9 @@ async function mulaiHalaman(session){
   try{ await muatLemburAcc(); }catch(e){ console.warn('lembur acc:', e); }
   // PR-CL147: kartu Izin Kamu — sekali pas buka (gak ikut refresh 30 detik biar form yang lagi diisi gak ketutup).
   renderIzinSaya($('izinSayaCard')).catch(e => console.warn('izin saya:', e));
+  // PR-CL153: kartu Lapor Masalah Absen — sekali pas buka, alasan sama dengan kartu izin.
+  renderLaporSaya($('laporSayaCard')).catch(e => console.warn('lapor masalah:', e));
+  renderSaksiLapor($('laporSaksiCard')).catch(e => console.warn('saksi lapor masalah:', e));
   // Tombol Kasbon cuma nongol kalau owner udah buka aksesnya buat orang ini.
   try{ if (kasbonAktif && $('btnKasbon')) $('btnKasbon').classList.remove('hidden'); }catch(e){}
   try{ if (sayaSpv && $('btnPantauTim')) $('btnPantauTim').classList.remove('hidden'); }catch(e){}
