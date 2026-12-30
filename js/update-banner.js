@@ -42,7 +42,8 @@
     ket: 'Tap sekali, langsung terbaru',
     tombol: 'Update',
     sibuk: 'Memperbarui…',
-    selesai: 'Udah versi terbaru'
+    selesai: 'Udah versi terbaru',
+    tahan: 'Selesaiin yang lagi dibuka dulu ya'
   };
   // ---------------------------------------------------------------------------
 
@@ -116,10 +117,16 @@
     return wadah;
   }
 
+  // Halaman boleh bilang "lagi sibuk" (mis. orang lagi selfie absen / absennya lagi disimpan)
+  // lewat window.ggSibuk(). Selama sibuk pop-up ditunda dan tombol Update nggak muat ulang.
+  function sibuk() { try { return typeof window.ggSibuk === 'function' && !!window.ggSibuk(); } catch (e) { return false; } }
+  var tunda = null;
+
   // Pop-up "Versi baru tersedia" + tombol Update.
   function tampilkan() {
     if (tampil || !document.body) return;
     if (barusanUpdate()) return;
+    if (sibuk()) { if (!tunda) tunda = setTimeout(function () { tunda = null; tampilkan(); }, 2000); return; }
     tampil = true;
     pasangGaya();
     var w = bikinWadah();
@@ -128,7 +135,8 @@
     ico.innerHTML = IKON_PUTAR;
     var txt = el('span', 'ggupd-txt');
     txt.appendChild(el('strong', null, TEKS.judul));
-    txt.appendChild(el('small', null, TEKS.ket));
+    var ket = el('small', null, TEKS.ket);
+    txt.appendChild(ket);
     var btn = el('button', 'ggupd-btn');
     btn.type = 'button';
     var spin = el('span', 'ggupd-spin');
@@ -138,6 +146,7 @@
     btn.appendChild(lbl);
     btn.addEventListener('click', function () {
       if (btn.disabled) return;
+      if (sibuk()) { ket.textContent = TEKS.tahan; return; }
       btn.disabled = true;
       box.className = 'ggupd-box ggupd-sibuk';
       lbl.textContent = TEKS.sibuk;
