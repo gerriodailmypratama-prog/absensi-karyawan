@@ -296,3 +296,34 @@ body.owner-v2{
 
 /* PR-CL131: detail payroll PA - kolom Jam/Upah Lembur disembunyikan */
 #tblPayrollDetail.pr-detail-pa th:nth-child(n+7),#tblPayrollDetail.pr-detail-pa td:nth-child(n+7){display:none}
+
+/* ---------- PR-CL160: menu samping bisa ditutup di desktop ----------
+   Cuma lebar > 1100px (laptop / PC). HP, HP miring dan Fold (<= 1100px, css/owner-fold.css) tidak kena.
+   Batasnya 1100.1px biar nyambung sama batas atas Fold: di layar ber-skala 125% lebar bisa pecahan
+   (mis. 1100,8) dan jatuh di celah antara 1100 dan 1101. Jangan 1100.01px: Chrome ngebuletinnya jadi
+   1100, jadi di lebar pas 1100 aturan ini numpuk sama Fold.
+   Tombol garis tiga di bar atas nutup / buka; pilihannya diingat (localStorage gg_owner_menu_tutup,
+   dipasang di owner.html sebelum gambar pertama + js/owner.js initSidebar). */
+@media (min-width:1100.1px){
+  .owner-v2 #btnSidebar{
+    display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0 !important;
+    border-radius:10px;background:var(--gg-surface) !important;border:1px solid var(--gg-border);
+    color:var(--gg-text);font-size:17px !important;line-height:1;cursor:pointer;
+  }
+  .owner-v2 #btnSidebar:hover{border-color:var(--gg-border-2);background:var(--gg-surface-2) !important}
+  body.owner-v2.sb-tutup #btnSidebar{color:var(--gg-primary-2);border-color:rgba(249,115,22,.4)}
+
+  /* Ditutup: menunya hilang, isi halaman dapet lebar penuh. */
+  /* z-index: .sidebar itu sticky (punya tumpukan sendiri); tanpa ini chip kode di bawah ketutup bar atas (z 50). */
+  body.owner-v2.sb-tutup .sidebar{width:0;flex:0 0 0;padding:0;border-right:0;overflow:visible;background:transparent;z-index:61}
+  body.owner-v2.sb-tutup .sidebar nav{display:none}
+  /* Kode clock-out jangan ikut hilang: pindah jadi chip kecil di bar atas (sama kayak di Fold). */
+  body.owner-v2.sb-tutup .sb-kode{
+    position:fixed;top:13px;right:112px;z-index:61;margin:0;padding:5px 12px;border-radius:999px;
+    display:flex;align-items:center;gap:8px;background:var(--gg-surface);white-space:nowrap;
+  }
+  body.owner-v2.sb-tutup .sb-kode-lbl{display:none}
+  body.owner-v2.sb-tutup .sb-kode::before{content:'KODE';font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--gg-muted)}
+  body.owner-v2.sb-tutup .sb-kode-val{margin:0;font-size:17px;letter-spacing:.14em;text-shadow:none}
+  body.owner-v2.sb-tutup .sb-kode-timer{display:none}
+}

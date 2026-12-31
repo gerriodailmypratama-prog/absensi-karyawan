@@ -210,7 +210,31 @@ function initSidebar(){
     links.forEach(l => l.onclick = (e) => { e.preventDefault(); activate(l.dataset.page); });
     const initial = (location.hash || '#beranda').replace('#', '');
     activate(['beranda','kehadiran','rekap','karyawan','payroll'].includes(initial) ? initial : 'beranda');
-    $('btnSidebar').onclick = () => document.body.classList.toggle('sidebar-open');
+    // PR-CL160: di desktop (lebar > 1100px) tombol ini nutup / buka menu samping biar tabel (Payroll dll.)
+    // dapet layar penuh, dan pilihannya diingat di browser ini. Di HP tetap laci seperti dulu.
+    const KUNCI_MENU = 'gg_owner_menu_tutup';
+    const desktop = () => !!(window.matchMedia && window.matchMedia('(min-width:1100.1px)').matches);
+    const btn = $('btnSidebar');
+    const tandaiTombol = () => {
+        const tutup = document.body.classList.contains('sb-tutup');
+        const d = desktop();
+        btn.title = d ? (tutup ? 'Buka menu' : 'Tutup menu, biar tabel lebih lebar') : 'Menu';
+        btn.setAttribute('aria-label', btn.title);
+        btn.setAttribute('aria-expanded', String(d ? !tutup : document.body.classList.contains('sidebar-open')));
+    };
+    btn.onclick = () => {
+        if (desktop()) {
+            const tutup = document.body.classList.toggle('sb-tutup');
+            try { localStorage.setItem(KUNCI_MENU, tutup ? '1' : '0'); } catch (e) {}
+            // Grafik & kotak yang ngukur lebar sendiri ikut nyesuain.
+            try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+        } else {
+            document.body.classList.toggle('sidebar-open');
+        }
+        tandaiTombol();
+    };
+    tandaiTombol();
+    window.addEventListener('resize', tandaiTombol);
 }
 
 function initBeranda(){
