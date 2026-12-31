@@ -1,6 +1,6 @@
 // Salinan uji coba di /uji/ punya cache sendiri supaya tidak saling hapus dengan app asli.
 const PREFIX = (self.registration && self.registration.scope.includes('/uji/')) ? 'absensi-uji-' : 'absensi-';
-const CACHE = PREFIX + 'v161';   // PR-CL160 menu samping owner bisa ditutup di desktop (v160 dipesan PR-CL159)
+const CACHE = PREFIX + 'v162';   // PR-CL161 periode gaji khusus per orang (v160 dipesan PR-CL159, harus naik ke v163)
 const ASSETS = [
   './', './index.html', './karyawan.html', './owner.html',
   './css/style.css', './css/karyawan-v2.css', './css/owner-v2.css', './css/owner-fold.css', './manifest.json', './icon.svg', './js/update-banner.js'

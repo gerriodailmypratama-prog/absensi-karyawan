@@ -2786,6 +2786,58 @@ function prMonthRange(yyyymm){
   return {start, end, label};
 }
 
+// ===== PR-CL161: periode gaji KHUSUS per orang (owner, 31 Des 2026: Bunga & Restu digaji 26 Nov s/d 31 Des) =====
+// Disimpan di karyawan.ekstra.gaji_khusus = { "2026-12": { "sampai": "2026-12-31", "tanpa_belanja": true } }.
+//  - sampai        : gajian bulan itu dihitung sampai tanggal ini (bukan tgl 25). Gajian bulan BERIKUTNYA
+//                    otomatis mulai sehari sesudahnya, jadi hari yang sama tidak pernah dibayar dua kali.
+//  - tanpa_belanja : nota belanja potong gaji TIDAK dipotong di gajian itu (karyawan setor sendiri);
+//                    notanya tetap tercatat belum kepotong.
+// Orang yang tidak punya catatan ini dihitung PERSIS seperti sebelumnya.
+// Batas hari = 04.00 pagi besoknya, supaya lembur / clock out yang lewat tengah malam di hari terakhir ikut.
+const PR_KHUSUS_JAM_BATAS = 4;
+function prKhususCatatan(k, yyyymm){
+  const g = k && k.gaji_khusus;
+  const o = (g && typeof g === 'object') ? g[yyyymm] : null;
+  return (o && typeof o === 'object') ? o : null;
+}
+function prKhususTgl(o){
+  const t = o && typeof o.sampai === 'string' ? o.sampai : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const p = t.split('-').map(Number);
+  const d = new Date(p[0], p[1]-1, p[2], 0, 0, 0, 0);
+  return (d.getFullYear() === p[0] && d.getMonth() === p[1]-1 && d.getDate() === p[2]) ? d : null;
+}
+function prBulanSebelum(yyyymm){
+  const p = yyyymm.split('-').map(Number);
+  const d = new Date(p[0], p[1]-2, 1);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+// Rentang gajian satu orang. khusus=false -> sama persis dengan rentang umum (objek Date yang sama).
+function prRentangOrang(k, yyyymm, range){
+  let start = range.start, end = range.end, khusus = false, tglAkhir = range.end, tglAwal = range.start;
+  const dIni = prKhususTgl(prKhususCatatan(k, yyyymm));
+  if (dIni && dIni.getTime() > range.end.getTime()){
+    end = new Date(dIni.getFullYear(), dIni.getMonth(), dIni.getDate()+1, PR_KHUSUS_JAM_BATAS, 0, 0, 0);
+    end = new Date(end.getTime() - 1);
+    tglAkhir = dIni; khusus = true;
+  }
+  const blnLalu = prBulanSebelum(yyyymm);
+  const dLalu = prKhususTgl(prKhususCatatan(k, blnLalu));
+  if (dLalu && dLalu.getTime() > prMonthRange(blnLalu).end.getTime()){
+    const s = new Date(dLalu.getFullYear(), dLalu.getMonth(), dLalu.getDate()+1, PR_KHUSUS_JAM_BATAS, 0, 0, 0);
+    if (s.getTime() > range.start.getTime()){
+      start = s; tglAwal = new Date(dLalu.getFullYear(), dLalu.getMonth(), dLalu.getDate()+1); khusus = true;
+    }
+  }
+  const _t = d => d.toLocaleDateString('id-ID', {day:'numeric', month:'short'});
+  return { start: start, end: end, khusus: khusus,
+           label: khusus ? (_t(tglAwal) + ' \u2013 ' + _t(tglAkhir) + ' ' + tglAkhir.getFullYear()) : range.label };
+}
+// Label periode satu baris payroll (baris periode khusus punya label sendiri).
+function prLabelBaris(r){
+  return (r && r.periodeLabel) || (__payrollData && __payrollData.label) || '';
+}
+
 async function loadPayroll(){
   const monthInput = $('prBulan');
   if (monthInput && !monthInput.value){
@@ -2815,8 +2867,20 @@ if (tbody) tbody.innerHTML = '<tr><td colspan="14" class="muted center">Menghitu
 $('prEmpty').classList.add('hidden');
 const karyMap = new Map();
 // PR-CL127: status ACC lembur periode ini. Gagal dibaca = payroll TIDAK dihitung (daripada angkanya salah).
+// PR-CL161: karyawan dibaca DULU, supaya rentang per orang (periode khusus) ketahuan sebelum absen ditarik.
+const karySnap = await getDocs(collection(db, 'karyawan'));
+karySnap.forEach(d => { karyMap.set(d.id, Object.assign({uid: d.id}, d.data())); });
+const __rentangByKey = new Map();   // uid / email -> rentang khusus (cuma yang beda dari umum)
+let __endTarik = end;
+for (const __k of karyMap.values()){
+  const __r = prRentangOrang(__k, yyyymm, range);
+  if (!__r.khusus) continue;
+  __rentangByKey.set(__k.uid, __r);
+  if (__k.email) __rentangByKey.set(__k.email, __r);
+  if (__r.end.getTime() > __endTarik.getTime()) __endTarik = __r.end;
+}
 let __lemburAcc;
-try { __lemburAcc = await muatLemburAcc(start, end); }
+try { __lemburAcc = await muatLemburAcc(start, __endTarik); }
 catch (e) {
   console.error('ACC lembur', e);
   if (tbody) tbody.innerHTML = '<tr><td colspan="14" class="muted center">Gagal memuat data ACC lembur &mdash; tekan Refresh.</td></tr>';
@@ -2831,12 +2895,10 @@ function __cariAcc(uid, dateStr, evs){
   for (let __i = evs.length - 1; __i >= 0; __i--){ const __e = evs[__i]; if (__e.tipe === 'overtime_out' && __accByAbsen.has(__e.id)) return __accByAbsen.get(__e.id); }
   return __accByHari.get(uid + '|' + dateStr) || null;
 }
-const karySnap = await getDocs(collection(db, 'karyawan'));
-karySnap.forEach(d => { karyMap.set(d.id, Object.assign({uid: d.id}, d.data())); });
 const q = query(
 collection(db, 'absensi'),
 where('ts', '>=', Timestamp.fromDate(start)),
-where('ts', '<=', Timestamp.fromDate(end)),
+where('ts', '<=', Timestamp.fromDate(__endTarik)),
 orderBy('ts', 'asc')
 );
 const snap = await getDocs(q);
@@ -2851,9 +2913,14 @@ snap.forEach(d => {
 const r = d.data();
 const key = r.uid || r.email;
 if (!key) return;
+const ts = r.ts && r.ts.toDate ? r.ts.toDate() : new Date();
+// PR-CL161: tiap orang cuma dihitung di rentangnya sendiri. Tanpa periode khusus = rentang umum,
+// jadi absen sesudah tgl 25 (yang ikut ketarik gara-gara orang lain) dibuang seperti sebelumnya.
+const __rg = __rentangByKey.get(key);
+const __tms = ts.getTime();
+if (__tms < (__rg ? __rg.start : start).getTime() || __tms > (__rg ? __rg.end : end).getTime()) return;
 if (!byPerson.has(key)) byPerson.set(key, new Map());
 const personMap = byPerson.get(key);
-const ts = r.ts && r.ts.toDate ? r.ts.toDate() : new Date();
 const dateStr = _localDay(ts);
 if (!personMap.has(dateStr)) personMap.set(dateStr, []);
 personMap.get(dateStr).push({tipe: r.tipe, ts: ts, id: d.id, lemburOverrideMin: r.lemburOverrideMin, istirahatOverrideMin: r.istirahatOverrideMin});
@@ -3070,7 +3137,14 @@ const bonus = (k.bonusBulan && k.bonusBulan[yyyymm]) ? (Number(k.bonusBulan[yyyy
 // kepotong, dan cuma kalau bulan ini memang gajian terdekat karyawan itu (server yang nentuin).
 const _blLunas = !!(k.bayarBulan && k.bayarBulan[yyyymm] === true);
 const _blSlip = (k.slipBulan && k.slipBulan[yyyymm]) || null;
-const _blGaji = (!_blLunas && k.belanjaGaji && k.belanjaGaji.periode === yyyymm) ? k.belanjaGaji : null;
+// PR-CL161: gaji_khusus[yyyymm].tanpa_belanja -> nota TIDAK dipotong di gajian ini (karyawan setor sendiri).
+// Slipnya jadi tanpa kode nota, jadi di server nota itu tetap "belum kepotong".
+const _khusus = prKhususCatatan(k, yyyymm);
+const _tanpaBelanja = !!(_khusus && _khusus.tanpa_belanja === true);
+const _blGajiAsli = (!_blLunas && k.belanjaGaji && k.belanjaGaji.periode === yyyymm) ? k.belanjaGaji : null;
+const _blGaji = _tanpaBelanja ? null : _blGajiAsli;
+const belanjaDitahan = (_tanpaBelanja && _blGajiAsli) ? { total: Number(_blGajiAsli.total) || 0, n: (_blGajiAsli.nota || []).length } : null;
+const _rgOrang = __rentangByKey.get(k.uid) || null;
 const belanjaNota = _blLunas
   ? ((_blSlip && Array.isArray(_blSlip.belanjaRinci) && _blSlip.belanjaRinci.length) ? _blSlip.belanjaRinci
      : ((_blSlip && Array.isArray(_blSlip.belanjaNota)) ? _blSlip.belanjaNota.map(c => ({ code: String(c) })) : []))
@@ -3093,6 +3167,7 @@ jamLemburBaru: jamLemburBaru, // PR-CL128
 upahPokok: upahPokok, upahLembur: upahLembur, tunjangan: tunjangan, total: total,
 potongan: potongan, bonus: bonus, totalBayar: totalBayar,
 potBelanja: potBelanja, belanjaNota: belanjaNota, // PR-CL145
+periodeLabel: _rgOrang ? _rgOrang.label : '', belanjaDitahan: belanjaDitahan, // PR-CL161
 namaBank: k.namaBank || '', atasNamaRek: k.atasNamaRek || '', nomorRekening: k.nomorRekening || '',
 jabatan: k.jabatan || '', photoURL: k.photoURL || '', // PR-CL89: badge jabatan + foto profil
 phone: k.phone || '', namaPanggilan: k.namaPanggilan || '',
@@ -3138,7 +3213,7 @@ async function loadPayStatus(yyyymm){
 function __slipUntukKaryawan(row, yyyymm){
   if (!row) return null;
   return {
-    yyyymm: yyyymm, label: (__payrollData && __payrollData.label) || yyyymm,
+    yyyymm: yyyymm, label: prLabelBaris(row) || yyyymm,   // PR-CL161: periode khusus punya label sendiri
     hariHadir: row.hariHadir || 0, hariParsial: row.hariParsial || 0,
     modePA: row.modePA === true, tarifPA: row.modePA ? Math.round(row.tarifPA || 0) : 0, // PR-CL124
     totalJamKerja: Math.round((row.totalJamKerja || 0) * 10) / 10,
@@ -3165,7 +3240,7 @@ async function togglePayStatus(uid){
   const jadi = sudahPaid ? 'unpaid' : 'paid';
   const row = (__payrollData.rows || []).find(function(x){ return x.uid === uid; });
   const nama = row ? (row.nama || '') : '';
-  if (!confirm((jadi === 'paid' ? 'Tandai LUNAS' : 'Batalkan status lunas') + ' untuk ' + nama + ' (' + (__payrollData.label || yyyymm) + ')?')) return;
+  if (!confirm((jadi === 'paid' ? 'Tandai LUNAS' : 'Batalkan status lunas') + ' untuk ' + nama + ' (' + (prLabelBaris(row) || yyyymm) + ')?')) return;
   try {
     await setDoc(doc(db, 'payroll_status', __payStatusKey(yyyymm, uid)), {
       uid: uid, yyyymm: yyyymm, status: jadi, nama: nama,
@@ -3211,7 +3286,7 @@ function kirimSlipWA(uid){
   if (phone.charAt(0) === '0') phone = '62' + phone.slice(1);
   else if (phone.slice(0,2) !== '62') phone = '62' + phone;
   const tb = r.totalBayar != null ? r.totalBayar : r.total;
-  const L = ['Halo ' + (r.namaPanggilan || r.nama) + ',', '', 'Rincian gaji ' + __payrollData.label + ':'].concat(r.modePA
+  const L = ['Halo ' + (r.namaPanggilan || r.nama) + ',', '', 'Rincian gaji ' + prLabelBaris(r) + ':'].concat(r.modePA
     // PR-CL131: PA dibayar per hari hadir, tanpa baris lembur.
     ? ['- Upah Harian (' + (r.hariHadir || 0) + ' hari x ' + prFormatRp(r.tarifPA) + '): ' + prFormatRp(r.upahPokok)]
     : ['- Upah Pokok: ' + prFormatRp(r.upahPokok), '- Upah Lembur: ' + prFormatRp(r.upahLembur)]);
@@ -3235,7 +3310,7 @@ function openBayarModal(uid){
   const titleEl = document.getElementById('bayarTitle'); if (titleEl) titleEl.textContent = 'Bayar Gaji — ' + r.nama;
   const adaRek = r.namaBank || r.nomorRekening || r.atasNamaRek;
   let h = '';
-  h += '<div style="text-align:center;margin:4px 0 14px"><div class="muted small">Total Bayar (' + __payrollData.label + ')</div>'
+  h += '<div style="text-align:center;margin:4px 0 14px"><div class="muted small">Total Bayar (' + prLabelBaris(r) + ')</div>'
      + '<div style="font-size:28px;font-weight:800;color:#34d399">' + prFormatRp(tb) + '</div>'
      + '<button class="btn btn-sm btn-secondary" id="btnCopyJumlah" style="margin-top:6px">Salin Jumlah</button>'
      + ((r.potongan > 0 || r.bonus > 0 || r.potBelanja > 0) ? '<div class="muted small">Gaji ' + prFormatRp(r.total) + (r.bonus > 0 ? ' + bonus ' + prFormatRp(r.bonus) : '') + (r.potongan > 0 ? ' &minus; potongan ' + prFormatRp(r.potongan) : '') + (r.potBelanja > 0 ? ' &minus; belanja ' + prFormatRp(r.potBelanja) : '') + '</div>' : '')
@@ -3336,7 +3411,7 @@ const tr = document.createElement('tr');
 if (r.nonaktif){ tr.className = 'pr-nonaktif-row'; tr.style.opacity = '.6'; tr.style.display = 'none'; }
 if (r.modePA) tr.classList.add('pr-pa-row'); // PR-CL131: kartu HP PA tanpa baris lembur
 // PR-CL89: foto profil + badge jabatan (kosakata role WMS) di kolom nama
-tr.innerHTML = '<td><div class="pr-name-cell">' + __prAvatar(r) + '<div class="pr-name-txt"><div class="pr-name-top"><b>' + r.nama + '</b>' + __prRoleBadge(r) + (r.nonaktif ? ' <span class="tag" title="Sudah resign / dinonaktifkan. Muncul karena masih ada absen bulan ini.">Nonaktif</span>' : '') + '</div><small class="muted">' + r.idKaryawan + '</small>' + ((r.hariLupaCO||0) > 0 ? '<br><small style="color:#fcd34d">⚠ ' + r.hariLupaCO + ' hr lupa clock-out</small>' : '') + '</div></div></td>' +
+tr.innerHTML = '<td><div class="pr-name-cell">' + __prAvatar(r) + '<div class="pr-name-txt"><div class="pr-name-top"><b>' + r.nama + '</b>' + __prRoleBadge(r) + (r.nonaktif ? ' <span class="tag" title="Sudah resign / dinonaktifkan. Muncul karena masih ada absen bulan ini.">Nonaktif</span>' : '') + '</div><small class="muted">' + r.idKaryawan + '</small>' + (r.periodeLabel ? '<br><small style="color:#fb923c" title="Periode gajian khusus buat orang ini. Gajian berikutnya otomatis mulai sehari sesudahnya.">\ud83d\udcc5 ' + __prEsc(r.periodeLabel) + '</small>' : '') + ((r.hariLupaCO||0) > 0 ? '<br><small style="color:#fcd34d">⚠ ' + r.hariLupaCO + ' hr lupa clock-out</small>' : '') + '</div></div></td>' +
 (r.modePA
   // PR-CL124: PA — tarif per hari hadir, jam & lembur tidak dihitung.
   ? '<td class="num">' + prFormatRp(r.tarifPA) + '<br><small class="muted">per hari (PA)</small></td>'
@@ -3389,6 +3464,8 @@ const _boEl = document.getElementById('prTotalBonus'); if (_boEl) _boEl.textCont
 function __prEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function __prTglPendek(t){ return (t && String(t).length >= 10) ? String(t).slice(8,10) + '/' + String(t).slice(5,7) + ' · ' : ''; }
 function __prBelanjaTag(r){
+  // PR-CL161: nota yang sengaja TIDAK dipotong di gajian ini (karyawan setor sendiri) tetap disebut, biar tidak lupa ditagih.
+  if (r && r.belanjaDitahan && r.belanjaDitahan.total > 0) return '<br><small class="muted" style="white-space:nowrap" title="Nota belanja potong gaji ini tidak dipotong di gajian ini. Karyawan setor sendiri; notanya tetap tercatat belum kepotong.">\ud83d\udecd belanja ' + prFormatRp(r.belanjaDitahan.total) + ' \u00b7 ' + r.belanjaDitahan.n + ' nota<br>tidak dipotong, setor sendiri</small>';
   if (!r || !(r.potBelanja > 0)) return '';
   const n = (r.belanjaNota || []).length;
   const tip = (r.belanjaNota || []).map(function(x){ return (x.tanggal ? x.tanggal + ' ' : '') + (x.barang || x.code || '') + (x.jumlah ? ' — ' + prFormatRp(x.jumlah) : ''); }).join('\n');
@@ -3402,7 +3479,7 @@ function bukaRincianBelanja(uid){
   const r = __payrollData.rows.find(function(x){ return x.uid === uid; });
   if (!r || !(r.potBelanja > 0)) return;
   bukaBelanjaRinci({
-    nama: r.nama, labelGaji: __payrollData.label,
+    nama: r.nama, labelGaji: prLabelBaris(r),
     lunas: window.__payStatus && window.__payStatus[uid] === 'paid',
     total: r.potBelanja, nota: r.belanjaNota || [],
     ambilRinci: async function(kode){
@@ -3622,8 +3699,8 @@ if (!__payrollData) return;
 const r = __payrollData.rows.find(x => x.uid === uid);
 if (!r) return;
 $('prDetailTitle').textContent = 'Detail Payroll \u2014 ' + r.nama;
-if (r.modePA) $('prDetailSub').textContent = 'Periode: ' + __payrollData.label + ' \u2014 Personal Assistant: ' + r.hariHadir + ' hari \u00d7 ' + prFormatRp(r.tarifPA) + ' \u2014 Total: ' + prFormatRp(r.total);
-else $('prDetailSub').textContent = 'Periode: ' + __payrollData.label + ' \u2014 Total Jam: ' + r.totalJamKerja.toFixed(1) + ' jam \u2014 Rate pokok: ' + prFormatRp(r.ratePerJam||0) + '/jam \u2014 Rate lembur: ' + prFormatRp(r.rateLemburPerJam||r.ratePerJam||0) + '/jam' + (r.jamLemburBaru > 0 ? ' (1,5× = ' + prFormatRp((r.rateLemburPerJam||0) * LEMBUR_MULT_BARU) + '/jam mulai ' + LEMBUR_ACC_MULAI + ')' : '') + ' \u2014 Total: ' + prFormatRp(r.total);
+if (r.modePA) $('prDetailSub').textContent = 'Periode: ' + prLabelBaris(r) + ' \u2014 Personal Assistant: ' + r.hariHadir + ' hari \u00d7 ' + prFormatRp(r.tarifPA) + ' \u2014 Total: ' + prFormatRp(r.total);
+else $('prDetailSub').textContent = 'Periode: ' + prLabelBaris(r) + ' \u2014 Total Jam: ' + r.totalJamKerja.toFixed(1) + ' jam \u2014 Rate pokok: ' + prFormatRp(r.ratePerJam||0) + '/jam \u2014 Rate lembur: ' + prFormatRp(r.rateLemburPerJam||r.ratePerJam||0) + '/jam' + (r.jamLemburBaru > 0 ? ' (1,5× = ' + prFormatRp((r.rateLemburPerJam||0) * LEMBUR_MULT_BARU) + '/jam mulai ' + LEMBUR_ACC_MULAI + ')' : '') + ' \u2014 Total: ' + prFormatRp(r.total);
 const tb = document.querySelector('#tblPayrollDetail tbody');
 tb.innerHTML = '';
 // PR-CL131: PA -> kolom Jam/Upah Lembur disembunyikan, Upah Pokok jadi Upah Harian.
@@ -3790,7 +3867,7 @@ function downloadSlipGaji(uid) {
     alert('Data payroll tidak ditemukan untuk karyawan ini. Klik "Hitung Ulang" dulu.');
     return;
   }
-  const periode = (typeof __payrollData !== 'undefined' && __payrollData && __payrollData.label) ? __payrollData.label : __slipPeriode();
+  const periode = prLabelBaris(r) || __slipPeriode();   // PR-CL161: periode khusus punya label sendiri
   const days = Array.isArray(r.dailyDetails) ? r.dailyDetails : [];
 
   // Baris rincian per hari
