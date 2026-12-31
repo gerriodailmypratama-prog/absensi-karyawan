@@ -2739,6 +2739,18 @@ function lemburTag(status, penyetuju){
   return '<span class="lembur-tag ' + l[0] + '">' + l[1] + ((status === 'disetujui' || status === 'izin_minta' || status === 'izin_suruh') && penyetuju ? ' ' + penyetuju : '') + '</span>';
 }
 
+// PR-CL162: tanda "jam x pengali" buat lembur yang dibayar lewat pengali karyawan (multiplier_lembur),
+// misalnya yang bebas ACC (Mila). Cuma tampilan: rupiahnya sudah dihitung calcPayroll, tidak diubah di sini.
+// Baris yang punya jam aturan 1,5x (jamLemburBaru > 0) tetap pakai tanda lamanya.
+function prTandaLemburPengali(r){
+  if (!r || r.modePA) return '';
+  const mult = Number(r.multiplierLembur) || 1;
+  const jam = Math.max(0, (Number(r.totalJamLembur) || 0) - (Number(r.jamLemburBaru) || 0));
+  if (!(mult > 1) || !(jam > 0) || !(r.upahLembur > 0)) return '';
+  const multTeks = String(Math.round(mult * 100) / 100).replace('.', ',');
+  return '<br><small class="lembur-tag ok" title="Lembur dibayar ' + multTeks + '× = ' + prFormatRp((r.rateLemburPerJam||0) * mult) + '/jam">' + fmtLemburHM(jam) + ' × ' + multTeks + '</small>';
+}
+
 function prFormatRp(n){
   if (!n) return 'Rp 0';
   return 'Rp ' + Math.round(n).toLocaleString('id-ID');
@@ -3424,7 +3436,7 @@ tr.innerHTML = '<td><div class="pr-name-cell">' + __prAvatar(r) + '<div class="p
     + fmtLemburHM(r.totalJamLemburTertahan) + ' tdk dibayar' + (r.hariLemburNunggu ? ' (' + r.hariLemburNunggu + ' nunggu ACC)' : '') + '</small>' : '')) + '</td>' +
 '<td class="num">' + prFormatRp(r.upahPokok) + '</td>' +
 (r.modePA ? '<td class="num"><span class="muted">&mdash;</span></td>' : // PR-CL131: PA tidak kenal lembur
-'<td class="num">' + prFormatRp(r.upahLembur) + (r.jamLemburBaru > 0 ? '<br><small class="lembur-tag ok" title="Lembur mulai ' + LEMBUR_ACC_MULAI + ' dibayar 1,5× = ' + prFormatRp((r.rateLemburPerJam||0) * LEMBUR_MULT_BARU) + '/jam">' + fmtLemburHM(r.jamLemburBaru) + ' × 1,5</small>' : '') + '</td>') +
+'<td class="num">' + prFormatRp(r.upahLembur) + (r.jamLemburBaru > 0 ? '<br><small class="lembur-tag ok" title="Lembur mulai ' + LEMBUR_ACC_MULAI + ' dibayar 1,5× = ' + prFormatRp((r.rateLemburPerJam||0) * LEMBUR_MULT_BARU) + '/jam">' + fmtLemburHM(r.jamLemburBaru) + ' × 1,5</small>' : prTandaLemburPengali(r)) + '</td>') +
 '<td class="num pr-tun-cell" data-uid="' + r.uid + '"><span class="pr-tun-val">' + (r.tunjangan ? prFormatRp(r.tunjangan) : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-tun-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button></td>' +
 '<td class="num">' + prFormatRp(r.total) + '</td>' +
 '<td class="num pr-bon-cell" data-uid="' + r.uid + '"><span class="pr-bon-val">' + (r.bonus ? '<span style="color:#86efac">+' + prFormatRp(r.bonus) + '</span>' : '<span class="muted">-</span>') + '</span> <button class="btn-link pr-bon-edit" data-uid="' + r.uid + '" style="color:#f97316">Edit</button></td>' +
